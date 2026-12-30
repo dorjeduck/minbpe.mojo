@@ -11,7 +11,7 @@ test = "mojo run -I . tests/test_minbpe.mojo"
 train = "mojo run train.mojo"
 
 [dependencies]
-mojo = "1.0.*"
+mojo = "1.3.*"
 regex = "*"
 
 # Reference benchmark against Karpathy's Python minbpe. Kept out of the default

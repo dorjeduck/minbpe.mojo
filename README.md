@@ -4,7 +4,7 @@ This project is a port of Andrej Karpathy's [minbpe](https://github.com/karpathy
 
 `Minbpe` implements the Byte Pair Encoding (BPE) algorithm, which is commonly used in large language models (LLMs) tokenization. For a comprehensive explanation of this project, visit its GitHub page at [https://github.com/karpathy/minbpe](https://github.com/karpathy/minbpe). Not all features of `minpe` are available in this port.
 
-> **Note**: This project is based on the stable Mojo 1.0 release.
+> **Note**: This project is based on the stable Mojo 1.3 release.
 
 ## Implementation
 
@@ -21,7 +21,7 @@ Tokenizers in `minbpe.mojo` are implemented by confirming to the `Tokenizer` tra
 ## Quick Start
 
 - If you don't have it, install [pixi](https://pixi.sh/latest/):
-- Run `pixi shell` within the root of the cloned repository to install the project's dependencies (Mojo 1.0), and to activate the project's virtual environment in which you can run the mojo apps.
+- Run `pixi shell` within the root of the cloned repository to install the project's dependencies (Mojo 1.3), and to activate the project's virtual environment in which you can run the mojo apps.
 
 The [quick start](https://github.com/karpathy/minbpe?tab=readme-ov-file#quick-start) example from `minbpe` can be implement with `minbpe.mojo` as follows:
 

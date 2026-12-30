@@ -159,7 +159,7 @@ def test_utf8_roundtrip() raises:
     `get_tokens` therefore concatenates bytes and decodes once at the end.
     """
     var unit = "caf\u00e9 na\u00efve \u2014 \U0001f525 \u4f60\u597d "
-    var text = String(capacity=unit.byte_length() * 40)
+    var text = String(capacity_bytes=unit.byte_length() * 40)
     for _ in range(40):
         text += unit
     var tokenizer = BasicTokenizer()

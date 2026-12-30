@@ -1,5 +1,5 @@
 from std.collections import Set
-from std.hashlib import Hasher
+from std.hash import Hasher
 
 from .tat import print_list_int, distribute_jobs
 
@@ -39,7 +39,7 @@ struct IDPair(Equatable, Hashable, ImplicitlyCopyable, Movable, Writable):
     @always_inline("nodebug")
     def __hash__[H: Hasher](self, mut hasher: H):
         # The reflection default would hash all 16 bytes of `data`.
-        hasher.update((self.data[0] << 32) | self.data[1])
+        ((self.data[0] << 32) | self.data[1]).__hash__(hasher)
 
     @always_inline("nodebug")
     def write_to(self, mut writer: Some[Writer]):
