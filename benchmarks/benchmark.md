@@ -8,9 +8,9 @@ other:
 
 | | implementation | version |
 |---|---|---|
-| Mojo | this repository | Mojo 1.0.0 (`ed45d567`) |
+| Mojo | this repository | Mojo 1.3.0 (`421b1046`) |
 | Python | [karpathy/minbpe](https://github.com/karpathy/minbpe) — the original | commit `1acefe8`, CPython 3.14.7, `regex` 2026.7.19 |
-| Rust | [gnp/minbpe-rs](https://github.com/gnp/minbpe-rs) by Gregor Purdy | rev `b69dfa9`, rustc 1.98.0, release + LTO |
+| Rust | [gnp/minbpe-rs](https://github.com/gnp/minbpe-rs) by Gregor Purdy | rev `b69dfa9`, rustc 1.101.0, release + LTO |
 
 The workload is the one from the original repository: train a 512 token
 vocabulary on the text of Taylor Swift's Wikipedia page
@@ -25,7 +25,7 @@ accumulate 256 extra rules per round and quietly inflate both training and
 encoding.
 
 Measured on a **MacBook Pro (Mac14,9), Apple M2 Pro, 10 cores (6P + 4E), 16 GB,
-macOS 26.6.2**.
+macOS 27.3.1**.
 
 One machine, one input, one vocabulary size, three independently written
 programs, all single-threaded. Just an orientation, not a fully blown benchmark. 
@@ -72,15 +72,15 @@ faster Mojo is than the other two; below 1.00x means Mojo is slower.
 
 | | Python | Rust | Mojo | Mojo vs Python | Mojo vs Rust |
 |---|---:|---:|---:|---:|---:|
-| Basic — training | 4.1660 | 0.3289 | 0.2383 | 17.5x | 1.38x |
-| Basic — encoding | 4.2962 | 0.3381 | 0.2876 | 14.9x | 1.18x |
-| Basic — decoding | 0.0044 | 0.0034 | 0.0011 | 4.0x | 3.05x |
-| Basic — total | 8.4666 | 0.6704 | 0.5270 | 16.1x | 1.27x |
-| Regex — training | 6.6605 | 0.5147 | 0.2952 | 22.6x | 1.74x |
-| Regex — encoding | 0.1743 | 0.0401 | 0.0314 | 5.5x | 1.28x |
-| Regex — decoding | 0.0053 | 0.0019 | 0.0011 | 4.8x | 1.71x |
-| Regex — total | 6.8401 | 0.5568 | 0.3278 | 20.9x | 1.70x |
-| Overall | 15.3066 | 1.2271 | 0.8548 | 17.9x | 1.44x |
+| Basic — training | 3.8574 | 0.3057 | 0.1721 | 22.4x | 1.78x |
+| Basic — encoding | 4.2028 | 0.3210 | 0.2434 | 17.3x | 1.32x |
+| Basic — decoding | 0.0041 | 0.0028 | 0.0010 | 4.1x | 2.74x |
+| Basic — total | 8.0643 | 0.6295 | 0.4165 | 19.4x | 1.51x |
+| Regex — training | 6.2668 | 0.4536 | 0.2578 | 24.3x | 1.76x |
+| Regex — encoding | 0.1650 | 0.0364 | 0.0212 | 7.8x | 1.72x |
+| Regex — decoding | 0.0050 | 0.0018 | 0.0010 | 4.8x | 1.73x |
+| Regex — total | 6.4368 | 0.4918 | 0.2800 | 23.0x | 1.76x |
+| Overall | 14.5011 | 1.1213 | 0.6964 | 20.8x | 1.61x |
 
 ### Per-phase comparison
 
