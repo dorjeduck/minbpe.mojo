@@ -21,6 +21,4 @@ def main() raises:
 
     var elapsed = now() - start
 
-    var r = tokenizer.encode(text)
-
-    print("Training took " + String(elapsed / 1_000_000_000) + " seconds")
+    print("Training took " + String(Float64(elapsed) / 1_000_000_000) + " seconds")
