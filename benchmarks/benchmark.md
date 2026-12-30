@@ -72,15 +72,15 @@ faster Mojo is than the other two; below 1.00x means Mojo is slower.
 
 | | Python | Rust | Mojo | Mojo vs Python | Mojo vs Rust |
 |---|---:|---:|---:|---:|---:|
-| Basic — training | 3.8574 | 0.3057 | 0.1721 | 22.4x | 1.78x |
-| Basic — encoding | 4.2028 | 0.3210 | 0.2434 | 17.3x | 1.32x |
-| Basic — decoding | 0.0041 | 0.0028 | 0.0010 | 4.1x | 2.74x |
-| Basic — total | 8.0643 | 0.6295 | 0.4165 | 19.4x | 1.51x |
-| Regex — training | 6.2668 | 0.4536 | 0.2578 | 24.3x | 1.76x |
-| Regex — encoding | 0.1650 | 0.0364 | 0.0212 | 7.8x | 1.72x |
+| Basic — training | 3.8574 | 0.3057 | 0.0715 | 53.9x | 4.28x |
+| Basic — encoding | 4.2028 | 0.3210 | 0.0751 | 55.9x | 4.27x |
+| Basic — decoding | 0.0041 | 0.0028 | 0.0010 | 4.1x | 2.76x |
+| Basic — total | 8.0643 | 0.6295 | 0.1477 | 54.6x | 4.26x |
+| Regex — training | 6.2668 | 0.4536 | 0.1029 | 60.9x | 4.41x |
+| Regex — encoding | 0.1650 | 0.0364 | 0.0191 | 8.6x | 1.91x |
 | Regex — decoding | 0.0050 | 0.0018 | 0.0010 | 4.8x | 1.73x |
-| Regex — total | 6.4368 | 0.4918 | 0.2800 | 23.0x | 1.76x |
-| Overall | 14.5011 | 1.1213 | 0.6964 | 20.8x | 1.61x |
+| Regex — total | 6.4368 | 0.4918 | 0.1230 | 52.3x | 4.00x |
+| Overall | 14.5011 | 1.1213 | 0.2707 | 53.6x | 4.14x |
 
 ### Per-phase comparison
 
