@@ -115,7 +115,6 @@ pixi run test
 
 ### Remarks
 
-- Up to the Mojo 25.5 release this port relied on [Maxim Zaks'](https://github.com/mzaks) excellent [CompactDict](https://github.com/mzaks/compact-dict) library, a slightly modified copy of which lived in `mojobpe/utils` (`generic_dict` and `string_dict`); all credits go to him. With Mojo 1.0 the standard library's `Dict` and `Set` took its place and the vendored copy was retired. Only the two hot loops, counting pairs and looking up merge rules, use a container of our own again: `PairTable` (`mojobpe/utils/pair_table.mojo`), which does nothing but map id pairs to integers.
 - [Gregor Purdy](https://github.com/gnp) has implemented an impressive [Rust port](https://github.com/gnp/minbpe-rs) of `minbpe`, which `benchmarks/rs/` benchmarks alongside this one; see [benchmarks/benchmark.md](benchmarks/benchmark.md).
 
 ## License
