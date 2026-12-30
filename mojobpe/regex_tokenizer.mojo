@@ -229,7 +229,7 @@ struct RegexTokenizer[
             # write the version, pattern and merges, that's all that's needed
             f.write("minbpe v1\n")
 
-            f.write(Self.PATTERN, "\n")
+            f.write(self.pattern, "\n")
 
             var len_special_tokens = len(self.vocab_manager.special_token_list)
 

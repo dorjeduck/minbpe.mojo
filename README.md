@@ -70,6 +70,7 @@ pixi run test
 
   Correctness:
   - Encoding no longer ignores merge rules with ids of 100000 and above
+  - `RegexTokenizer.save` writes the pattern in use, so one given to `set_pattern` survives `save` and `load`
 
   Performance (overall 0.70s to 0.28s):
   - `PairTable`, a small hash table that maps id pairs to integers, replaces `Dict` for counting pairs and looking up merge rules

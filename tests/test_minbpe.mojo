@@ -275,6 +275,18 @@ def test_set_pattern() raises:
     assert_equal(tokenizer.decode(tokenizer.encode("hello")), "hello")
 
 
+def test_save_keeps_set_pattern() raises:
+    """`save` must write the pattern in use, not the compile-time default."""
+    var tokenizer = RegexTokenizer[GPT4_SPLIT_PATTERN]()
+    tokenizer.set_pattern(GPT2_SPLIT_PATTERN)
+    tokenizer.train("hello world hello world", 260, False)
+    tokenizer.save("tests/tmp_set_pattern")
+
+    var loaded = RegexTokenizer[GPT4_SPLIT_PATTERN]()
+    loaded.load("tests/tmp_set_pattern")
+    assert_equal(loaded.get_split_pattern(), GPT2_SPLIT_PATTERN)
+
+
 def test_none_raise_rejects_special_token() raises:
     var tokenizer = RegexTokenizer[GPT4_SPLIT_PATTERN, "none_raise"]()
     tokenizer.register_special_tokens(GPT4_SPECIAL_TOKENS)
