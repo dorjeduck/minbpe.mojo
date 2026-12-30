@@ -24,7 +24,7 @@ setup-reference = "git clone --depth 1 https://github.com/karpathy/minbpe .refer
 bench-python = "python benchmarks/benchmark.py"
 chart = "python benchmarks/chart.py"
 # Needs a system cargo; the crate pulls minbpe-rs from git.
-bench-rust = "cargo run --release --quiet --manifest-path benchmarks/rs/Cargo.toml"
+bench-rust = "cargo run --release --quiet --manifest-path benchmarks/rs/Cargo.toml && cargo run --release --quiet --manifest-path benchmarks/rs/Cargo.toml --bin gpt4"
 
 [environments]
 bench = ["bench"]

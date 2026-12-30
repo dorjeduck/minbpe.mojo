@@ -3,10 +3,11 @@ name = "minbpe-bench"
 version = "0.1.0"
 edition = "2021"
 publish = false
+default-run = "minbpe-bench"
 
 # Gregor Purdy's Rust port of minbpe. Not on crates.io, so pulled from git.
 [dependencies]
-minbpe = { git = "https://github.com/gnp/minbpe-rs", rev = "b69dfa9" }
+minbpe = { git = "https://github.com/gnp/minbpe-rs", rev = "b69dfa9", features = ["gpt4"] }
 
 [profile.release]
 lto = true

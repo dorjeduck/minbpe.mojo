@@ -2,7 +2,7 @@ from std.os.path import dirname
 from std.reflection import source_location
 from std.time import perf_counter_ns as now
 
-from mojobpe import Tokenizer, BasicTokenizer, RegexTokenizer
+from mojobpe import Tokenizer, BasicTokenizer, GPT4Tokenizer, RegexTokenizer
 from mojobpe.standards import GPT4_SPLIT_PATTERN, GPT4_SPECIAL_TOKENS
 from mojobpe.utils.tat import print_list_int
 
@@ -60,10 +60,56 @@ def benchmark[
     ]
 
 
-def print_result(name: String, r: List[Float64]):
+def benchmark_gpt4(
+    text: String, warmup_rounds: Int, test_rounds: Int
+) raises -> List[Float64]:
+    """Time load/encode/decode of the pretrained tokenizer.
+
+    Loading is the constructor, which recovers the merges. After the warmup
+    the raw merge data is already in memory, in all three implementations.
+    """
+    var tokenizer = GPT4Tokenizer()
+    for _ in range(warmup_rounds):
+        tokenizer = GPT4Tokenizer()
+        var warm = tokenizer.encode(text)
+        _ = tokenizer.decode(warm)
+
+    var t1 = 0
+    for _ in range(test_rounds):
+        var s1 = now()
+        var loaded = GPT4Tokenizer()
+        t1 += Int(now() - s1)
+        tokenizer = loaded^
+
+    var encoded = List[Int]()
+    var t2 = 0
+    for _ in range(test_rounds):
+        var s2 = now()
+        encoded = tokenizer.encode(text)
+        t2 += Int(now() - s2)
+
+    var decoded = String("")
+    var t3 = 0
+    for _ in range(test_rounds):
+        var s3 = now()
+        decoded = tokenizer.decode(encoded)
+        t3 += Int(now() - s3)
+
+    _ = decoded
+
+    return [
+        Float64(t1) / Float64(test_rounds),
+        Float64(t2) / Float64(test_rounds),
+        Float64(t3) / Float64(test_rounds),
+    ]
+
+
+def print_result(name: String, r: List[Float64], first: String = "training"):
     print("-------------------------------------------------------------")
     print("Benchmark results for", name, "\n")
-    print("Average training time: " + String(r[0] / 1_000_000_000) + " seconds")
+    print(
+        "Average " + first + " time: " + String(r[0] / 1_000_000_000) + " seconds"
+    )
     print("Average encoding time: " + String(r[1] / 1_000_000_000) + " seconds")
     print(
         "Average decoding time: " + String(r[2] / 1_000_000_000) + " seconds\n"
@@ -72,11 +118,14 @@ def print_result(name: String, r: List[Float64]):
     print("-------------------------------------------------------------")
 
 
-def json_block(name: String, data: List[Float64]) -> String:
+def json_block(
+    name: String, data: List[Float64], first: String = "training"
+) -> String:
     var total = (data[0] + data[1] + data[2]) / 1_000_000_000
     var res: String = ""
     res += '\t"' + name + '": {\n'
-    res += '\t\t"training_time": ' + String(data[0] / 1_000_000_000) + ",\n"
+    res += '\t\t"' + first + '_time": '
+    res += String(data[0] / 1_000_000_000) + ",\n"
     res += '\t\t"encoding_time": ' + String(data[1] / 1_000_000_000) + ",\n"
     res += '\t\t"decoding_time": ' + String(data[2] / 1_000_000_000) + ",\n"
     res += '\t\t"total_time": ' + String(total) + "\n"
@@ -98,13 +147,19 @@ def repo_root() -> String:
 
 
 def write_json(
-    results_path: String, r1: List[Float64], r2: List[Float64]
+    results_path: String,
+    r1: List[Float64],
+    r2: List[Float64],
+    r3: List[Float64],
 ) raises:
+    # The pretrained GPT-4 tokenizer has no training phase and stays out of the
+    # overall time.
     var ott = (r1[0] + r1[1] + r1[2] + r2[0] + r2[1] + r2[2]) / 1_000_000_000
     with open(results_path, "w") as f:
         f.write(String("{\n"))
         f.write(json_block("basic", r1))
         f.write(json_block("regex", r2))
+        f.write(json_block("gpt4", r3, "loading"))
         f.write(String('\t"overall_total_time":') + String(ott))
         f.write(String("\n}"))
 
@@ -138,4 +193,7 @@ def main() raises:
         + " seconds\n"
     )
 
-    write_json(root + "/benchmarks/results/mojo.json", r1, r2)
+    var r3 = benchmark_gpt4(text, WARMUP_ROUNDS, TEST_ROUNDS)
+    print_result("GPT-4 Tokenizer", r3, "loading")
+
+    write_json(root + "/benchmarks/results/mojo.json", r1, r2, r3)

@@ -37,13 +37,13 @@ def import_minbpe():
             sys.path.insert(0, path)
             break
     try:
-        from minbpe import BasicTokenizer, RegexTokenizer
+        from minbpe import BasicTokenizer, GPT4Tokenizer, RegexTokenizer
     except ImportError:
         sys.exit(
             "minbpe not found. Run `pixi run -e bench setup-reference` to clone\n"
             "it into <repo>/.reference, or point MINBPE_PATH at a checkout."
         )
-    return BasicTokenizer, RegexTokenizer
+    return BasicTokenizer, RegexTokenizer, GPT4Tokenizer
 
 
 def benchmark(cls, text, warmup_rounds, test_rounds):
@@ -81,20 +81,52 @@ def benchmark(cls, text, warmup_rounds, test_rounds):
     return [t1 / test_rounds, t2 / test_rounds, t3 / test_rounds]
 
 
-def print_result(name, r):
+def benchmark_gpt4(cls, text, warmup_rounds, test_rounds):
+    """Time load/encode/decode of the pretrained tokenizer.
+
+    Loading is the constructor, which recovers the merges. After the warmup
+    the raw merge data is already in memory, in all three implementations.
+    """
+    for _ in range(warmup_rounds):
+        tokenizer = cls()
+        tokenizer.decode(tokenizer.encode(text))
+
+    t1 = 0
+    for _ in range(test_rounds):
+        s1 = time.perf_counter_ns()
+        loaded = cls()
+        t1 += time.perf_counter_ns() - s1
+        tokenizer = loaded
+
+    t2 = 0
+    for _ in range(test_rounds):
+        s2 = time.perf_counter_ns()
+        encoded = tokenizer.encode(text)
+        t2 += time.perf_counter_ns() - s2
+
+    t3 = 0
+    for _ in range(test_rounds):
+        s3 = time.perf_counter_ns()
+        tokenizer.decode(encoded)
+        t3 += time.perf_counter_ns() - s3
+
+    return [t1 / test_rounds, t2 / test_rounds, t3 / test_rounds]
+
+
+def print_result(name, r, first="training"):
     print("-------------------------------------------------------------")
     print("Benchmark results for", name, "\n")
-    print(f"Average training time: {r[0] / 1_000_000_000} seconds")
+    print(f"Average {first} time: {r[0] / 1_000_000_000} seconds")
     print(f"Average encoding time: {r[1] / 1_000_000_000} seconds")
     print(f"Average decoding time: {r[2] / 1_000_000_000} seconds\n")
     print(f"Sum: {sum(r) / 1_000_000_000} seconds")
     print("-------------------------------------------------------------")
 
 
-def write_json(r1, r2):
-    def block(data):
+def write_json(r1, r2, r3):
+    def block(data, first="training"):
         return {
-            "training_time": data[0] / 1_000_000_000,
+            f"{first}_time": data[0] / 1_000_000_000,
             "encoding_time": data[1] / 1_000_000_000,
             "decoding_time": data[2] / 1_000_000_000,
             "total_time": sum(data) / 1_000_000_000,
@@ -103,6 +135,9 @@ def write_json(r1, r2):
     results = {
         "basic": block(r1),
         "regex": block(r2),
+        # The pretrained GPT-4 tokenizer has no training phase and stays out of
+        # the overall time.
+        "gpt4": block(r3, "loading"),
         "overall_total_time": (sum(r1) + sum(r2)) / 1_000_000_000,
     }
     with open(RESULTS, "w") as f:
@@ -110,7 +145,7 @@ def write_json(r1, r2):
 
 
 def main():
-    BasicTokenizer, RegexTokenizer = import_minbpe()
+    BasicTokenizer, RegexTokenizer, GPT4Tokenizer = import_minbpe()
 
     with open(CORPUS, encoding="utf-8") as f:
         text = f.read()
@@ -128,7 +163,10 @@ def main():
 
     print(f"\nTotal average time: {(sum(r1) + sum(r2)) / 1_000_000_000} seconds\n")
 
-    write_json(r1, r2)
+    r3 = benchmark_gpt4(GPT4Tokenizer, text, WARMUP_ROUNDS, TEST_ROUNDS)
+    print_result("GPT-4 Tokenizer", r3, "loading")
+
+    write_json(r1, r2, r3)
 
 
 if __name__ == "__main__":

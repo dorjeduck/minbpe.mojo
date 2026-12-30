@@ -55,12 +55,15 @@ Notes:
   no packaging metadata upstream, so it cannot be `pip install`ed; the script
   looks for it as an importable module, then `$MINBPE_PATH`, then
   `<repo>/.reference/minbpe`.
+- `bench-rust` runs two programs. Rust's GPT-4 benchmark is one of its own and
+  writes `results/rust_gpt4.json`, because compiling it into the main program
+  changes how the shared code is optimized and made Basic 2.4x slower there.
 - All three resolve paths relative to their own source file, so they can be run
   from any working directory.
 
 To change the round counts, edit `TEST_ROUNDS` / `WARMUP_ROUNDS` at the top of
-`benchmark.mojo`, `benchmark.py` and `rs/src/main.rs` — they must match across
-all three for the comparison to hold.
+`benchmark.mojo`, `benchmark.py`, `rs/src/main.rs` and `rs/src/bin/gpt4.rs` —
+they must match across all of them for the comparison to hold.
 
 ## Results
 
@@ -69,15 +72,28 @@ faster Mojo is than the other two; below 1.00x means Mojo is slower.
 
 | | Python | Rust | Mojo | Mojo vs Python | Mojo vs Rust |
 |---|---:|---:|---:|---:|---:|
-| Basic — training | 3.8574 | 0.3057 | 0.0715 | 53.9x | 4.28x |
-| Basic — encoding | 4.2028 | 0.3210 | 0.0751 | 55.9x | 4.27x |
-| Basic — decoding | 0.0041 | 0.0028 | 0.0010 | 4.1x | 2.76x |
-| Basic — total | 8.0643 | 0.6295 | 0.1477 | 54.6x | 4.26x |
-| Regex — training | 6.2668 | 0.4536 | 0.1029 | 60.9x | 4.41x |
-| Regex — encoding | 0.1650 | 0.0364 | 0.0191 | 8.6x | 1.91x |
-| Regex — decoding | 0.0050 | 0.0018 | 0.0010 | 4.8x | 1.73x |
-| Regex — total | 6.4368 | 0.4918 | 0.1230 | 52.3x | 4.00x |
-| Overall | 14.5011 | 1.1213 | 0.2707 | 53.6x | 4.14x |
+| Basic — training | 3.8841 | 0.3090 | 0.0733 | 53.0x | 4.22x |
+| Basic — encoding | 4.0298 | 0.3240 | 0.0761 | 53.0x | 4.26x |
+| Basic — decoding | 0.0040 | 0.0028 | 0.0010 | 4.0x | 2.80x |
+| Basic — total | 7.9179 | 0.6358 | 0.1504 | 52.7x | 4.23x |
+| Regex — training | 6.0161 | 0.4605 | 0.1022 | 58.9x | 4.51x |
+| Regex — encoding | 0.1651 | 0.0366 | 0.0192 | 8.6x | 1.91x |
+| Regex — decoding | 0.0050 | 0.0018 | 0.0010 | 5.0x | 1.74x |
+| Regex — total | 6.1863 | 0.4989 | 0.1224 | 50.5x | 4.07x |
+| Overall | 14.1042 | 1.1347 | 0.2728 | 51.7x | 4.16x |
+
+### GPT4Tokenizer
+
+The `GPT4Tokenizer` is pretrained, so there is nothing to train and it is not
+part of the overall time above. Loading is the constructor, which recovers the
+100,000 merges from the raw merge data. That data is already in memory after the
+warmup, in all three implementations. The text is the same.
+
+| | Python | Rust | Mojo | Mojo vs Python | Mojo vs Rust |
+|---|---:|---:|---:|---:|---:|
+| GPT-4 — loading | 0.6479 | 0.2130 | 0.1191 | 5.4x | 1.79x |
+| GPT-4 — encoding | 0.2126 | 0.0555 | 0.0199 | 10.7x | 2.79x |
+| GPT-4 — decoding | 0.0074 | 0.0040 | 0.0012 | 6.4x | 3.49x |
 
 ### Per-phase comparison
 
