@@ -1,6 +1,7 @@
 from std.python import Python, PythonObject
 
 from .utils import (
+    CHUNK_SEPARATOR,
     IDPair,
     MergeManager,
     MergeRule,
@@ -69,10 +70,14 @@ struct RegexTokenizer[
         var text_chunks = self.regex.findall(self.compiled_pattern, text)
         var num_chunks = len(text_chunks)
 
-        var ids = List[List[Int]](capacity=num_chunks)
+        # All chunks share one list, with a separator after each so that no
+        # pair crosses a chunk boundary. One small list per chunk is far slower
+        # to walk.
+        var ids = List[Int](capacity=text.byte_length() + num_chunks)
 
-        for i in range(len(text_chunks)):
-            ids.append(VocabManager.text_to_bytes(String(text_chunks[i])))
+        for i in range(num_chunks):
+            VocabManager.text_to_bytes(String(text_chunks[i]), ids)
+            ids.append(CHUNK_SEPARATOR)
 
         self.vocab_manager.build_vocab()
 
@@ -80,17 +85,12 @@ struct RegexTokenizer[
         for i in range(num_merges):
             stats.clear()
 
-            for chunk_ids in ids:
-                if len(chunk_ids) > 1:
-                    MergeManager.update_stats(stats, chunk_ids)
-
-            var max_pair = stats.max_pair(i)
+            var max_pair = MergeManager.update_stats_get_max(stats, ids, i)
 
             var idx = 256 + i
             var merge_rule = MergeRule(max_pair, idx)
 
-            for k in range(len(ids)):
-                MergeManager.merge(ids[k], merge_rule)
+            MergeManager.merge(ids, merge_rule)
 
             self.merge_manager.add_rule(merge_rule)
             var new_vocab = self.vocab_manager.add_token(merge_rule)

@@ -1,7 +1,14 @@
 from std.collections import Set
 from std.hash import Hasher
 
+from .pair_table import PairTable
 from .tat import print_list_int, distribute_jobs
+
+# Stands between the text chunks when RegexTokenizer trains on one id list.
+# Pairs containing it are counted like any other, which is cheaper than testing
+# for them in the counting loop, but `PairCounts.max_pair` never returns one.
+# (2^32 - 1 is not available: paired with itself it is PairTable's empty key.)
+comptime CHUNK_SEPARATOR = 0xFFFFFFFE
 
 
 @fieldwise_init
@@ -35,6 +42,10 @@ struct IDPair(Equatable, Hashable, ImplicitlyCopyable, Movable, Writable):
     def from_packed(key: Int) -> Self:
         var k = UInt64(key)
         return Self(Int(k >> 32), Int(k & 0xFFFFFFFF))
+
+    @always_inline("nodebug")
+    def __contains__(self, id: Int) -> Bool:
+        return self.data[0] == UInt64(id) or self.data[1] == UInt64(id)
 
     @always_inline("nodebug")
     def __hash__[H: Hasher](self, mut hasher: H):
@@ -76,47 +87,31 @@ struct MergeRule(ImplicitlyCopyable, Movable, Writable):
 struct PairCounts(Movable, Sized):
     """Counts of adjacent id pairs, kept in first-occurrence order.
 
-    Mojo's `Dict` has no entry API, so counting through a `Counter` costs two
-    hash probes per pair -- one to read the count, one to write it back -- and
-    then another probe per distinct pair to find the maximum. Holding the
-    counts in a list beside the index makes a repeated pair a single probe and
-    the maximum scan hash-free. Pairs are keyed by `IDPair.packed()`.
+    Pairs are keyed by `IDPair.packed()`; see `PairTable` for why this is not
+    a `Dict` or `Counter`.
     """
 
-    var _slot: Dict[Int, Int]
-    var _pairs: List[IDPair]
-    var _counts: List[Int]
+    var _table: PairTable
 
     def __init__(out self):
-        self._slot = Dict[Int, Int]()
-        self._pairs = List[IDPair]()
-        self._counts = List[Int]()
+        self._table = PairTable()
 
     @always_inline("nodebug")
     def __len__(self) -> Int:
-        return len(self._pairs)
+        return len(self._table)
 
     def clear(mut self):
-        self._slot.clear()
-        self._pairs.clear()
-        self._counts.clear()
+        self._table.clear()
 
     @always_inline("nodebug")
-    def add(mut self, key: Int) raises:
+    def add(mut self, key: Int):
         """Count one occurrence of the pair packed into `key`."""
-        var i = self._slot.get(key, -1)
-        if i >= 0:
-            self._counts[i] += 1
-        else:
-            self._slot[key] = len(self._pairs)
-            self._pairs.append(IDPair.from_packed(key))
-            self._counts.append(1)
+        self._table.increment(key)
 
     @always_inline("nodebug")
-    def count(self, pair: IDPair) raises -> Int:
+    def count(self, pair: IDPair) -> Int:
         """How often `pair` was seen, 0 if never."""
-        var i = self._slot.get(pair.packed(), -1)
-        return self._counts[i] if i >= 0 else 0
+        return self._table.get(pair.packed(), 0)
 
     def max_pair(self, merges_done: Int) raises -> IDPair:
         """The most frequent pair, ties going to the first occurrence.
@@ -128,7 +123,17 @@ struct PairCounts(Movable, Sized):
             If no pairs were counted, i.e. the text is already fully merged
             and the requested vocab size cannot be reached.
         """
-        if len(self._pairs) == 0:
+        var best = -1
+        var best_count = 0
+        for i in range(len(self)):
+            var count = self._table.value_at(i)
+            if count > best_count:
+                var pair = IDPair.from_packed(self._table.key_at(i))
+                if CHUNK_SEPARATOR not in pair:
+                    best = i
+                    best_count = count
+
+        if best < 0:
             raise Error(
                 "vocab size too large: the text is fully merged after ",
                 merges_done,
@@ -137,53 +142,46 @@ struct PairCounts(Movable, Sized):
                 256 + merges_done,
                 ")",
             )
-
-        var best = 0
-        for i in range(1, len(self._counts)):
-            if self._counts[i] > self._counts[best]:
-                best = i
-        return self._pairs[best]
+        return IDPair.from_packed(self._table.key_at(best))
 
 
 struct MergeManager:
     var merge_rules: List[MergeRule]
-    var merge_rules_dict: Dict[Int, Int]
+    var merge_table: PairTable
 
     @always_inline("nodebug")
     def __init__(out self):
         self.merge_rules = List[MergeRule]()
-        self.merge_rules_dict = Dict[Int, Int]()
+        self.merge_table = PairTable()
 
     @always_inline("nodebug")
     def clear(mut self):
         self.merge_rules.clear()
-        self.merge_rules_dict.clear()
+        self.merge_table.clear()
 
     @always_inline("nodebug")
-    def add_rule(mut self, merge_rule: MergeRule) raises:
+    def add_rule(mut self, merge_rule: MergeRule):
         self.merge_rules.append(merge_rule)
-        self.merge_rules_dict[
-            merge_rule.input_id_pair.packed()
-        ] = merge_rule.merge_id
+        self.merge_table.set(
+            merge_rule.input_id_pair.packed(), merge_rule.merge_id
+        )
 
     @always_inline("nodebug")
-    def apply_rules(mut self, mut ids: List[Int]) raises -> None:
-        var UPPER_VAL: Int = 100000
-
+    def apply_rules(self, mut ids: List[Int]) -> None:
         while True:
-            var min_val = UPPER_VAL
+            var min_val = Int.max
             var min_key = 0
 
             # No need to deduplicate the pairs first: merge ids are unique, so
             # repeated pairs simply re-find the same rank.
             for i in range(len(ids) - 1):
-                var key = (ids[i] << 32) | ids[i + 1]
-                var val = self.merge_rules_dict.get(key, UPPER_VAL)
-                if val < min_val:
-                    min_val = val
+                var key = (ids.unsafe_get(i) << 32) | ids.unsafe_get(i + 1)
+                var rule = self.merge_table.lookup(key)
+                if rule.key == key and rule.value < min_val:
+                    min_val = rule.value
                     min_key = key
 
-            if min_val < UPPER_VAL:
+            if min_val < Int.max:
                 MergeManager.merge(
                     ids, MergeRule(IDPair.from_packed(min_key), min_val)
                 )
@@ -221,9 +219,9 @@ struct MergeManager:
 
     @staticmethod
     @always_inline("nodebug")
-    def update_stats(mut stats: PairCounts, ids: List[Int]) raises -> None:
+    def update_stats(mut stats: PairCounts, ids: List[Int]) -> None:
         for i in range(0, len(ids) - 1):
-            stats.add((ids[i] << 32) | ids[i + 1])
+            stats.add((ids.unsafe_get(i) << 32) | ids.unsafe_get(i + 1))
 
     @staticmethod
     @always_inline("nodebug")
@@ -236,22 +234,20 @@ struct MergeManager:
     @staticmethod
     @always_inline("nodebug")
     def merge(mut ids: List[Int], merge_rule: MergeRule) -> None:
+        var id1 = Int(merge_rule.input_id_pair.data[0])
+        var id2 = Int(merge_rule.input_id_pair.data[1])
+        var n = len(ids)
         var i = 0
-        var gone = 0
-        while i < len(ids):
-            if (
-                ids[i] == Int(merge_rule.input_id_pair.data[0])
-                and i < len(ids) - 1
-                and ids[i + 1] == Int(merge_rule.input_id_pair.data[1])
-            ):
-                ids[i - gone] = merge_rule.merge_id
-                i += 2
-                gone += 1
-            else:
-                if gone > 0:
-                    ids[i - gone] = ids[i]
+        var end = 0  # the merged ids are written back to ids[:end]
+        while i < n:
+            var id = ids.unsafe_get(i)
+            if id == id1 and i < n - 1 and ids.unsafe_get(i + 1) == id2:
+                id = merge_rule.merge_id
                 i += 1
-        ids.resize(len(ids) - gone, 0)
+            ids.unsafe_get(end) = id
+            i += 1
+            end += 1
+        ids.shrink(end)
 
     @staticmethod
     def print_merge_round(

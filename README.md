@@ -64,6 +64,17 @@ pixi run test
 
 ## Changelog
 
+- 2026.12.30
+  - Update to Mojo 1.3
+  - `train.mojo` reports fractions of a second instead of rounding down to 0
+
+  Correctness:
+  - Encoding no longer ignores merge rules with ids of 100000 and above
+
+  Performance (overall 0.70s to 0.28s):
+  - `PairTable`, a small hash table that maps id pairs to integers, replaces `Dict` for counting pairs and looking up merge rules
+  - `RegexTokenizer` trains on one id list with separators between the text chunks, instead of one list per chunk
+
 - 2026.08.22
   - Update to Mojo 1.0
   - Replaced the vendored `CompactDict` copy with the Mojo standard library's `Dict` and `Set`
@@ -103,7 +114,7 @@ pixi run test
 
 ### Remarks
 
-- Up to the Mojo 25.5 release this port relied on [Maxim Zaks'](https://github.com/mzaks) excellent [CompactDict](https://github.com/mzaks/compact-dict) library, a slightly modified copy of which lived in `mojobpe/utils` (`generic_dict` and `string_dict`); all credits go to him. With Mojo 1.0 the standard library's `Dict`, `Set` and `Counter` cover our needs, so the vendored copy has been retired.
+- Up to the Mojo 25.5 release this port relied on [Maxim Zaks'](https://github.com/mzaks) excellent [CompactDict](https://github.com/mzaks/compact-dict) library, a slightly modified copy of which lived in `mojobpe/utils` (`generic_dict` and `string_dict`); all credits go to him. With Mojo 1.0 the standard library's `Dict` and `Set` took its place and the vendored copy was retired. Only the two hot loops, counting pairs and looking up merge rules, use a container of our own again: `PairTable` (`mojobpe/utils/pair_table.mojo`), which does nothing but map id pairs to integers.
 - [Gregor Purdy](https://github.com/gnp) has implemented an impressive [Rust port](https://github.com/gnp/minbpe-rs) of `minbpe`, which `benchmarks/rs/` benchmarks alongside this one; see [benchmarks/benchmark.md](benchmarks/benchmark.md).
 
 ## License

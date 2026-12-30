@@ -13,7 +13,14 @@ from mojobpe.standards import (
     GPT4_SPLIT_PATTERN,
     GPT4_SPECIAL_TOKENS,
 )
-from mojobpe.utils import IDPair, MergeManager, MergeRule, PairCounts
+from mojobpe.utils import (
+    CHUNK_SEPARATOR,
+    IDPair,
+    MergeManager,
+    MergeRule,
+    PairCounts,
+    PairTable,
+)
 
 comptime TAYLORSWIFT = "tests/taylorswift.txt"
 
@@ -122,6 +129,55 @@ def test_merge_manager_stats() raises:
     assert_equal(stats.count(IDPair(1, 2)), 0)
     # Ties go to the first occurrence, in insertion order.
     assert_true(stats.max_pair(0) == IDPair(97, 98))
+
+
+def test_pair_counts_skip_separator() raises:
+    """A pair must not reach across a chunk boundary, however frequent."""
+    var stats = PairCounts()
+    var sep = CHUNK_SEPARATOR
+    var ids: List[Int] = [97, sep, 97, sep, 97, 98, sep, sep]
+    MergeManager.update_stats(stats, ids)
+    assert_true(stats.max_pair(0) == IDPair(97, 98))
+
+    stats.clear()
+    var single_id_chunks: List[Int] = [97, sep, 97, sep]
+    MergeManager.update_stats(stats, single_id_chunks)
+    with assert_raises(contains="vocab size too large"):
+        _ = stats.max_pair(0)
+
+
+def test_pair_table() raises:
+    """Entries and their insertion order must survive growth and `clear`."""
+    var table = PairTable()
+    for round in range(2):
+        for i in range(5000):
+            table.set(IDPair(i % 71, i).packed(), i + round)
+        assert_equal(len(table), 5000)
+        for i in range(5000):
+            assert_equal(table.key_at(i), IDPair(i % 71, i).packed())
+            assert_equal(table.value_at(i), i + round)
+            assert_equal(table.get(IDPair(i % 71, i).packed(), -1), i + round)
+        assert_equal(table.get(IDPair(71, 0).packed(), -1), -1)
+
+        table.set(IDPair(0, 0).packed(), 41)
+        table.increment(IDPair(0, 0).packed())
+        table.increment(IDPair(71, 0).packed())
+        assert_equal(table.get(IDPair(0, 0).packed(), -1), 42)
+        assert_equal(table.get(IDPair(71, 0).packed(), -1), 1)
+
+        table.clear()
+        assert_equal(len(table), 0)
+        assert_equal(table.get(IDPair(0, 0).packed(), -1), -1)
+
+
+def test_apply_rules_large_merge_id() raises:
+    """Merge ids of 100000 and above, as GPT-4 has them, must be applied."""
+    var merge_manager = MergeManager()
+    merge_manager.add_rule(MergeRule(97, 98, 100255))
+    var ids: List[Int] = [97, 98, 99]
+    var expected: List[Int] = [100255, 99]
+    merge_manager.apply_rules(ids)
+    assert_equal(ids, expected)
 
 
 def test_idpair_as_key() raises:
