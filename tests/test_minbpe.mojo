@@ -1,4 +1,5 @@
 from std.collections import Set
+from std.python import Python
 from std.testing import (
     assert_equal,
     assert_false,
@@ -7,7 +8,7 @@ from std.testing import (
     TestSuite,
 )
 
-from mojobpe import BasicTokenizer, RegexTokenizer
+from mojobpe import BasicTokenizer, GPT4Tokenizer, RegexTokenizer
 from mojobpe.standards import (
     GPT2_SPLIT_PATTERN,
     GPT4_SPLIT_PATTERN,
@@ -295,6 +296,57 @@ def test_none_raise_rejects_special_token() raises:
     assert_equal(tokenizer.decode(tokenizer.encode("hello")), "hello")
     with assert_raises(contains="none_raise"):
         _ = tokenizer.encode("hello<|endoftext|>world")
+
+
+comptime SPECIALS_STRING = """<|endoftext|>Hello world this is one document
+<|endoftext|>And this is another document
+<|endoftext|><|fim_prefix|>And this one has<|fim_suffix|> tokens.<|fim_middle|> FIM
+<|endoftext|>Last document!!! 👋<|endofprompt|>"""
+
+
+def tiktoken_encode(text: String, allowed_special: String) raises -> List[Int]:
+    var enc = Python.import_module("tiktoken").get_encoding("cl100k_base")
+    var ids = List[Int]()
+    if allowed_special == "none":
+        for id in enc.encode_ordinary(text):
+            ids.append(Int(py=id))
+    else:
+        for id in enc.encode(text, allowed_special=allowed_special):
+            ids.append(Int(py=id))
+    return ids^
+
+
+def test_gpt4_tiktoken_equality() raises:
+    """GPT4Tokenizer must match the official GPT-4 tokenizer."""
+    var tokenizer = GPT4Tokenizer()
+    var texts: List[String] = [
+        "",
+        "?",
+        "hello world!!!? (안녕하세요!) lol123 😉",
+        SPECIALS_STRING,
+        corpus(),
+    ]
+    for text in texts:
+        var ids = tokenizer.encode(text)
+        assert_equal(ids, tiktoken_encode(text, "all"))
+        assert_equal(tokenizer.decode(ids), text)
+
+
+def test_gpt4_ignores_special_tokens() raises:
+    var tokenizer = GPT4Tokenizer["none"]()
+    var ids = tokenizer.encode(SPECIALS_STRING)
+    assert_equal(ids, tiktoken_encode(SPECIALS_STRING, "none"))
+    assert_equal(tokenizer.decode(ids), SPECIALS_STRING)
+
+
+def test_gpt4_is_pretrained_only() raises:
+    var tokenizer = GPT4Tokenizer()
+    with assert_raises(contains="cannot be trained"):
+        tokenizer.train("hello world", 260)
+    with assert_raises(contains="cannot be saved"):
+        tokenizer.save("tests/tmp_gpt4")
+    with assert_raises(contains="cannot be loaded"):
+        tokenizer.load("tests/tmp_gpt4")
 
 
 def test_idpair_packed_roundtrip() raises:

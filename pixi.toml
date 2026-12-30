@@ -13,16 +13,12 @@ train = "mojo run train.mojo"
 [dependencies]
 mojo = "1.3.*"
 regex = "*"
-
-# Reference benchmark against Karpathy's Python minbpe. Kept out of the default
-# environment so a normal install stays Mojo-only:
-#   pixi run -e bench setup-reference
-#   pixi run -e bench bench-python
-[feature.bench.dependencies]
-# minbpe's __init__ imports GPT4Tokenizer, which needs tiktoken, even though
-# the benchmark only exercises BasicTokenizer and RegexTokenizer.
+# Source of the GPT-4 merges for GPT4Tokenizer, as in minbpe.
 tiktoken = "*"
 
+# Reference benchmark against Karpathy's Python minbpe:
+#   pixi run -e bench setup-reference
+#   pixi run -e bench bench-python
 [feature.bench.tasks]
 setup-reference = "git clone --depth 1 https://github.com/karpathy/minbpe .reference/minbpe"
 bench-python = "python benchmarks/benchmark.py"

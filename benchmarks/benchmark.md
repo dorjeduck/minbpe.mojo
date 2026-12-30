@@ -38,8 +38,7 @@ The Mojo benchmark runs in the default environment:
 pixi run bench            # writes benchmarks/results/mojo.json
 ```
 
-The two reference benchmarks live in a separate pixi environment, so a normal
-install of this project stays Mojo-only:
+The two reference benchmarks live in a separate pixi environment:
 
 ```bash
 pixi run -e bench setup-reference   # clones minbpe into ./.reference
@@ -56,8 +55,6 @@ Notes:
   no packaging metadata upstream, so it cannot be `pip install`ed; the script
   looks for it as an importable module, then `$MINBPE_PATH`, then
   `<repo>/.reference/minbpe`.
-- The bench environment also pulls in `tiktoken`, only because minbpe's
-  `__init__` imports `GPT4Tokenizer`. The benchmark never uses it.
 - All three resolve paths relative to their own source file, so they can be run
   from any working directory.
 

@@ -16,7 +16,7 @@ Tokenizers in `minbpe.mojo` are implemented by confirming to the `Tokenizer` tra
 
 - **BasicTokenizer**: Implements the BasicTokenizer, the simplest implementation of the BPE algorithm that runs directly on text.
 - **RegexTokenizer**: Implements the RegexTokenizer that further splits the input text by a regex pattern, which is a preprocessing stage that splits up the input text by categories (think: letters, numbers, punctuation) before tokenization. This ensures that no merges will happen across category boundaries. This was introduced in the GPT-2 paper and continues to be in use as of GPT-4. This class also handles special tokens, if any.
-- **GPT4Tokenizer** to be implemented
+- **GPT4Tokenizer**: Implements the GPT4Tokenizer, a light wrapper around the RegexTokenizer that reproduces the tokenization of GPT-4 (`cl100k_base` in [tiktoken](https://github.com/openai/tiktoken)). It is pretrained: the merges come from the `tiktoken` package, which downloads them on first use, and it cannot be trained, saved or loaded.
 
 ## Quick Start
 
@@ -66,6 +66,7 @@ pixi run test
 
 - 2026.12.30
   - Update to Mojo 1.3
+  - Added the `GPT4Tokenizer`, which makes `tiktoken` a regular dependency
   - `train.mojo` reports fractions of a second instead of rounding down to 0
 
   Correctness:
