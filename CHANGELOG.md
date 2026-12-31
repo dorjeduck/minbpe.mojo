@@ -3,7 +3,7 @@
 - 2026.12.31
   - `BasicTokenizer`, `RegexTokenizer` and `GPT4Tokenizer` now stay close to the original code, which makes them slower. The optimized versions from before are now `FastBasicTokenizer`, `FastRegexTokenizer` and `FastGPT4Tokenizer`
   - As in the original, `train` and `register_special_tokens` of the simple versions replace what was there before, and `decode` raises an error for an unknown id. The fast versions still add to it and skip unknown ids
-  - `FastBasicTokenizer` and `FastRegexTokenizer`: training counts all pairs once and then only corrects the counts that a merge changes, instead of counting everything again
+  - `FastBasicTokenizer` and `FastRegexTokenizer`: training counts all pairs once and then only corrects the counts that a merge changes, instead of counting everything again. It also stores the token ids as 32-bit integers, not as Mojo's 64-bit `Int`
 
 - 2026.12.30
   - Update to Mojo 1.3

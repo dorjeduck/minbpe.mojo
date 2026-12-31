@@ -15,6 +15,7 @@ Each tokenizer comes in two versions that give the same results. `BasicTokenizer
 - Token pairs are counted in a hash table written for this purpose, not in Mojo's standard `Dict`.
 - Training counts all pairs once and then only corrects the counts that a merge changes, instead of counting everything again.
 - A merge changes the list of token ids in place instead of building a new one.
+- Training stores the token ids as 32-bit integers, not as Mojo's 64-bit `Int`.
 - `RegexTokenizer` splits the text into many small pieces. For training, `FastRegexTokenizer` keeps them all in one long list instead of one list per piece.
 - The vocabulary is a list, not a `Dict`.
 

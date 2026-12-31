@@ -110,7 +110,7 @@ struct PairCounts(Movable, Sized):
         """How often `pair` was seen, 0 if never."""
         return self._table.get(pair.packed(), 0)
 
-    def max_pair(self, ids: List[Int], merges_done: Int) raises -> IDPair:
+    def max_pair(self, ids: List[UInt32], merges_done: Int) raises -> IDPair:
         """The most frequent pair, ties going to the one that is first in `ids`.
 
         Args:
@@ -145,7 +145,9 @@ struct PairCounts(Movable, Sized):
 
         if tied:
             for i in range(len(ids) - 1):
-                var pair = IDPair(ids.unsafe_get(i), ids.unsafe_get(i + 1))
+                var pair = IDPair(
+                    Int(ids.unsafe_get(i)), Int(ids.unsafe_get(i + 1))
+                )
                 if self.count(pair) == best_count and CHUNK_SEPARATOR not in pair:
                     return pair
         return best
@@ -225,9 +227,11 @@ struct MergeManager:
 
     @staticmethod
     @always_inline("nodebug")
-    def update_stats(mut stats: PairCounts, ids: List[Int]) -> None:
+    def update_stats(mut stats: PairCounts, ids: List[UInt32]) -> None:
         for i in range(0, len(ids) - 1):
-            stats.add((ids.unsafe_get(i) << 32) | ids.unsafe_get(i + 1))
+            stats.add(
+                (Int(ids.unsafe_get(i)) << 32) | Int(ids.unsafe_get(i + 1))
+            )
 
     @staticmethod
     @always_inline("nodebug")
@@ -249,7 +253,7 @@ struct MergeManager:
 
     @staticmethod
     def merge_and_update(
-        mut ids: List[Int], merge_rule: MergeRule, mut stats: PairCounts
+        mut ids: List[UInt32], merge_rule: MergeRule, mut stats: PairCounts
     ) -> None:
         """`merge` that also corrects `stats`, the counts of the pairs in `ids`.
 
@@ -258,9 +262,9 @@ struct MergeManager:
         This is much cheaper than counting all pairs again.
         """
         var pair = merge_rule.input_id_pair
-        var id1 = Int(pair.data[0])
-        var id2 = Int(pair.data[1])
-        var new_id = merge_rule.merge_id
+        var id1 = UInt32(pair.data[0])
+        var id2 = UInt32(pair.data[1])
+        var new_id = UInt32(merge_rule.merge_id)
         var n = len(ids)
         var i = 0
         var end = 0  # the merged ids are written back to ids[:end]
@@ -272,16 +276,18 @@ struct MergeManager:
                     var left = ids.unsafe_get(end - 1)
                     # right after a merge, `x a` was its `b y` and is gone already
                     if not after_merge:
-                        stats.add((left << 32) | id1, -1)
-                    stats.add((left << 32) | new_id)
+                        stats.add((Int(left) << 32) | Int(id1), -1)
+                    stats.add((Int(left) << 32) | Int(new_id))
                 if i + 2 < n:
-                    stats.add((id2 << 32) | ids.unsafe_get(i + 2), -1)
+                    stats.add(
+                        (Int(id2) << 32) | Int(ids.unsafe_get(i + 2)), -1
+                    )
                 id = new_id
                 i += 2
                 after_merge = True
             else:
                 if after_merge:
-                    stats.add((new_id << 32) | id)
+                    stats.add((Int(new_id) << 32) | Int(id))
                 i += 1
                 after_merge = False
             ids.unsafe_get(end) = id

@@ -36,7 +36,10 @@ struct FastBasicTokenizer(Tokenizer):
         debug_assert(vocab_size >= 256, "vocab size too small (<256)")
 
         var num_merges = vocab_size - 256
-        var ids = VocabManager.text_to_bytes(text)
+
+        # 32 bits are enough for an id and faster to go through than Int
+        var ids = List[UInt32](capacity=text.byte_length())
+        VocabManager.text_to_bytes(text, ids)
 
         self.vocab_manager.build_vocab()
 

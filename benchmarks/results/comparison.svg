@@ -19,7 +19,7 @@
 <text x="185.0" y="209.6" font-size="10" fill="#8b949e" text-anchor="middle">309ms</text>
 <text x="185.0" y="240.0" font-size="11" fill="#8b949e" text-anchor="middle">Rust</text>
 <rect x="241.5" y="216.6" width="37.7" height="7.4" fill="#FF9E0B"/>
-<text x="260.3" y="210.6" font-size="10" fill="#8b949e" text-anchor="middle">271ms</text>
+<text x="260.3" y="210.6" font-size="10" fill="#8b949e" text-anchor="middle">272ms</text>
 <text x="260.3" y="240.0" font-size="11" fill="#8b949e" text-anchor="middle">Mojo</text>
 <line x1="72" y1="224" x2="298" y2="224" stroke="#8b949e" stroke-width="1.4"/>
 <text x="372" y="74" font-size="12.5" font-weight="600" fill="#8b949e">Basic — encoding</text>
@@ -40,7 +40,7 @@
 <text x="485.0" y="209.2" font-size="10" fill="#8b949e" text-anchor="middle">324ms</text>
 <text x="485.0" y="240.0" font-size="11" fill="#8b949e" text-anchor="middle">Rust</text>
 <rect x="541.5" y="216.3" width="37.7" height="7.7" fill="#FF9E0B"/>
-<text x="560.3" y="210.3" font-size="10" fill="#8b949e" text-anchor="middle">285ms</text>
+<text x="560.3" y="210.3" font-size="10" fill="#8b949e" text-anchor="middle">283ms</text>
 <text x="560.3" y="240.0" font-size="11" fill="#8b949e" text-anchor="middle">Mojo</text>
 <line x1="372" y1="224" x2="598" y2="224" stroke="#8b949e" stroke-width="1.4"/>
 <text x="672" y="74" font-size="12.5" font-weight="600" fill="#8b949e">Basic — decoding</text>
@@ -60,8 +60,8 @@
 <rect x="766.2" y="147.9" width="37.7" height="76.1" fill="#A62B1F"/>
 <text x="785.0" y="141.9" font-size="10" fill="#8b949e" text-anchor="middle">2.8ms</text>
 <text x="785.0" y="240.0" font-size="11" fill="#8b949e" text-anchor="middle">Rust</text>
-<rect x="841.5" y="194.3" width="37.7" height="29.7" fill="#FF9E0B"/>
-<text x="860.3" y="188.3" font-size="10" fill="#8b949e" text-anchor="middle">1.1ms</text>
+<rect x="841.5" y="194.9" width="37.7" height="29.1" fill="#FF9E0B"/>
+<text x="860.3" y="188.9" font-size="10" fill="#8b949e" text-anchor="middle">1.1ms</text>
 <text x="860.3" y="240.0" font-size="11" fill="#8b949e" text-anchor="middle">Mojo</text>
 <line x1="672" y1="224" x2="898" y2="224" stroke="#8b949e" stroke-width="1.4"/>
 <text x="72" y="284" font-size="12.5" font-weight="600" fill="#8b949e">Regex — training</text>
@@ -81,8 +81,8 @@
 <rect x="166.2" y="427.7" width="37.7" height="6.3" fill="#A62B1F"/>
 <text x="185.0" y="421.7" font-size="10" fill="#8b949e" text-anchor="middle">460ms</text>
 <text x="185.0" y="450.0" font-size="11" fill="#8b949e" text-anchor="middle">Rust</text>
-<rect x="241.5" y="420.9" width="37.7" height="13.1" fill="#FF9E0B"/>
-<text x="260.3" y="414.9" font-size="10" fill="#8b949e" text-anchor="middle">961ms</text>
+<rect x="241.5" y="421.0" width="37.7" height="13.0" fill="#FF9E0B"/>
+<text x="260.3" y="415.0" font-size="10" fill="#8b949e" text-anchor="middle">956ms</text>
 <text x="260.3" y="450.0" font-size="11" fill="#8b949e" text-anchor="middle">Mojo</text>
 <line x1="72" y1="434" x2="298" y2="434" stroke="#8b949e" stroke-width="1.4"/>
 <text x="372" y="284" font-size="12.5" font-weight="600" fill="#8b949e">Regex — encoding</text>
@@ -102,8 +102,8 @@
 <rect x="466.2" y="409.1" width="37.7" height="24.9" fill="#A62B1F"/>
 <text x="485.0" y="403.1" font-size="10" fill="#8b949e" text-anchor="middle">37ms</text>
 <text x="485.0" y="450.0" font-size="11" fill="#8b949e" text-anchor="middle">Rust</text>
-<rect x="541.5" y="392.8" width="37.7" height="41.2" fill="#FF9E0B"/>
-<text x="560.3" y="386.8" font-size="10" fill="#8b949e" text-anchor="middle">61ms</text>
+<rect x="541.5" y="392.9" width="37.7" height="41.1" fill="#FF9E0B"/>
+<text x="560.3" y="386.9" font-size="10" fill="#8b949e" text-anchor="middle">60ms</text>
 <text x="560.3" y="450.0" font-size="11" fill="#8b949e" text-anchor="middle">Mojo</text>
 <line x1="372" y1="434" x2="598" y2="434" stroke="#8b949e" stroke-width="1.4"/>
 <text x="672" y="284" font-size="12.5" font-weight="600" fill="#8b949e">Regex — decoding</text>
@@ -123,8 +123,8 @@
 <rect x="766.2" y="409.9" width="37.7" height="24.1" fill="#A62B1F"/>
 <text x="785.0" y="403.9" font-size="10" fill="#8b949e" text-anchor="middle">1.8ms</text>
 <text x="785.0" y="450.0" font-size="11" fill="#8b949e" text-anchor="middle">Rust</text>
-<rect x="841.5" y="419.5" width="37.7" height="14.5" fill="#FF9E0B"/>
-<text x="860.3" y="413.5" font-size="10" fill="#8b949e" text-anchor="middle">1.1ms</text>
+<rect x="841.5" y="419.6" width="37.7" height="14.4" fill="#FF9E0B"/>
+<text x="860.3" y="413.6" font-size="10" fill="#8b949e" text-anchor="middle">1.1ms</text>
 <text x="860.3" y="450.0" font-size="11" fill="#8b949e" text-anchor="middle">Mojo</text>
 <line x1="672" y1="434" x2="898" y2="434" stroke="#8b949e" stroke-width="1.4"/>
 <text x="72" y="494" font-size="12.5" font-weight="600" fill="#8b949e">GPT-4 — loading</text>
@@ -144,8 +144,8 @@
 <rect x="166.2" y="615.0" width="37.7" height="29.0" fill="#A62B1F"/>
 <text x="185.0" y="609.0" font-size="10" fill="#8b949e" text-anchor="middle">213ms</text>
 <text x="185.0" y="660.0" font-size="11" fill="#8b949e" text-anchor="middle">Rust</text>
-<rect x="241.5" y="623.1" width="37.7" height="20.9" fill="#FF9E0B"/>
-<text x="260.3" y="617.1" font-size="10" fill="#8b949e" text-anchor="middle">153ms</text>
+<rect x="241.5" y="623.6" width="37.7" height="20.4" fill="#FF9E0B"/>
+<text x="260.3" y="617.6" font-size="10" fill="#8b949e" text-anchor="middle">150ms</text>
 <text x="260.3" y="660.0" font-size="11" fill="#8b949e" text-anchor="middle">Mojo</text>
 <line x1="72" y1="644" x2="298" y2="644" stroke="#8b949e" stroke-width="1.4"/>
 <text x="372" y="494" font-size="12.5" font-weight="600" fill="#8b949e">GPT-4 — encoding</text>
@@ -165,8 +165,8 @@
 <rect x="466.2" y="613.8" width="37.7" height="30.2" fill="#A62B1F"/>
 <text x="485.0" y="607.8" font-size="10" fill="#8b949e" text-anchor="middle">56ms</text>
 <text x="485.0" y="660.0" font-size="11" fill="#8b949e" text-anchor="middle">Rust</text>
-<rect x="541.5" y="607.5" width="37.7" height="36.5" fill="#FF9E0B"/>
-<text x="560.3" y="601.5" font-size="10" fill="#8b949e" text-anchor="middle">67ms</text>
+<rect x="541.5" y="607.7" width="37.7" height="36.3" fill="#FF9E0B"/>
+<text x="560.3" y="601.7" font-size="10" fill="#8b949e" text-anchor="middle">67ms</text>
 <text x="560.3" y="660.0" font-size="11" fill="#8b949e" text-anchor="middle">Mojo</text>
 <line x1="372" y1="644" x2="598" y2="644" stroke="#8b949e" stroke-width="1.4"/>
 <text x="672" y="494" font-size="12.5" font-weight="600" fill="#8b949e">GPT-4 — decoding</text>
@@ -186,8 +186,8 @@
 <rect x="766.2" y="589.3" width="37.7" height="54.7" fill="#A62B1F"/>
 <text x="785.0" y="583.3" font-size="10" fill="#8b949e" text-anchor="middle">4.0ms</text>
 <text x="785.0" y="660.0" font-size="11" fill="#8b949e" text-anchor="middle">Rust</text>
-<rect x="841.5" y="628.0" width="37.7" height="16.0" fill="#FF9E0B"/>
-<text x="860.3" y="622.0" font-size="10" fill="#8b949e" text-anchor="middle">1.2ms</text>
+<rect x="841.5" y="628.3" width="37.7" height="15.7" fill="#FF9E0B"/>
+<text x="860.3" y="622.3" font-size="10" fill="#8b949e" text-anchor="middle">1.2ms</text>
 <text x="860.3" y="660.0" font-size="11" fill="#8b949e" text-anchor="middle">Mojo</text>
 <line x1="672" y1="644" x2="898" y2="644" stroke="#8b949e" stroke-width="1.4"/>
 </svg>

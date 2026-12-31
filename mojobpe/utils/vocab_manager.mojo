@@ -180,3 +180,10 @@ struct VocabManager:
         var bs = text.as_bytes()
         for i in range(len(bs)):
             ids.append(Int(bs[i]))
+
+    @staticmethod
+    @always_inline("nodebug")
+    def text_to_bytes(text: String, mut ids: List[UInt32]):
+        var bs = text.as_bytes()
+        for i in range(len(bs)):
+            ids.append(UInt32(bs[i]))

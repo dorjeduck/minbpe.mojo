@@ -74,8 +74,8 @@ struct FastRegexTokenizer[
 
         # All chunks share one list, with a separator after each so that no
         # pair crosses a chunk boundary. One small list per chunk is far slower
-        # to walk.
-        var ids = List[Int](capacity=text.byte_length() + num_chunks)
+        # to walk. 32 bits are enough for an id and faster to go through than Int.
+        var ids = List[UInt32](capacity=text.byte_length() + num_chunks)
 
         for i in range(num_chunks):
             VocabManager.text_to_bytes(String(text_chunks[i]), ids)
