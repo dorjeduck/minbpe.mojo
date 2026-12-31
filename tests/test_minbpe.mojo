@@ -1,12 +1,5 @@
-from std.collections import Set
 from std.python import Python
-from std.testing import (
-    assert_equal,
-    assert_false,
-    assert_raises,
-    assert_true,
-    TestSuite,
-)
+from std.testing import assert_equal, assert_raises, assert_true, TestSuite
 
 from mojobpe import BasicTokenizer, GPT4Tokenizer, RegexTokenizer
 from mojobpe.standards import (
@@ -14,20 +7,35 @@ from mojobpe.standards import (
     GPT4_SPLIT_PATTERN,
     GPT4_SPECIAL_TOKENS,
 )
-from mojobpe.utils import (
-    CHUNK_SEPARATOR,
-    IDPair,
-    MergeManager,
-    MergeRule,
-    PairCounts,
-    PairTable,
-)
+from mojobpe.base import get_stats, merge, most_frequent
 
 comptime TAYLORSWIFT = "tests/taylorswift.txt"
 
 
 def corpus() raises -> String:
     return open(TAYLORSWIFT, "r").read()
+
+
+def test_get_stats() raises:
+    var stats = Dict[Tuple[Int, Int], Int]()
+    get_stats([1, 2, 3, 1, 2], stats)
+    assert_equal(len(stats), 3)
+    assert_equal(stats[(1, 2)], 2)
+    assert_equal(stats[(2, 3)], 1)
+    assert_equal(stats[(3, 1)], 1)
+    # a second list adds to the counts, but forms no pair with the first
+    get_stats([3, 1], stats)
+    assert_equal(len(stats), 3)
+    assert_equal(stats[(3, 1)], 2)
+    # ties go to the first occurrence
+    assert_true(most_frequent(stats) == (1, 2))
+
+
+def test_merge() raises:
+    var expected: List[Int] = [4, 3, 4]
+    assert_equal(merge([1, 2, 3, 1, 2], (1, 2), 4), expected)
+    var overlapping: List[Int] = [4, 1, 2]
+    assert_equal(merge([1, 1, 1, 2], (1, 1), 4), overlapping)
 
 
 def test_quickstart() raises:
@@ -59,6 +67,35 @@ def test_regex_roundtrip() raises:
     var encoded = tokenizer.encode(text)
     assert_true(len(encoded) < text.byte_length())
     assert_equal(tokenizer.decode(encoded), text)
+
+
+def test_training_matches_minbpe() raises:
+    """The files in models/ hold the merges the Python original learns."""
+    var basic = BasicTokenizer()
+    basic.train(corpus(), 512)
+    basic.save("tests/tmp_basic")
+    assert_equal(
+        open("tests/tmp_basic.model", "r").read(),
+        open("models/basic.model", "r").read(),
+    )
+
+    var regex = RegexTokenizer[GPT4_SPLIT_PATTERN]()
+    regex.register_special_tokens(GPT4_SPECIAL_TOKENS)
+    regex.train(corpus(), 512)
+    regex.save("tests/tmp_regex")
+    assert_equal(
+        open("tests/tmp_regex.model", "r").read(),
+        open("models/regex.model", "r").read(),
+    )
+
+
+def test_unknown_id() raises:
+    var basic = BasicTokenizer()
+    with assert_raises(contains="invalid token id: 256"):
+        _ = basic.decode([97, 256])
+    var regex = RegexTokenizer[GPT4_SPLIT_PATTERN]()
+    with assert_raises(contains="invalid token id: 256"):
+        _ = regex.decode([97, 256])
 
 
 def test_basic_save_load() raises:
@@ -102,118 +139,11 @@ def test_special_tokens() raises:
     assert_equal(tokenizer.decode(encoded), "hello<|endoftext|>world")
 
 
-def test_merge_manager_unique_pairs() raises:
-    # "abab" -> pairs (a,b) (b,a) (a,b); the repeat must be reported once,
-    # in first-occurrence order.
-    var ids: List[Int] = [97, 98, 97, 98]
-    var pairs = MergeManager.get_unique_pairs(ids)
-    assert_equal(len(pairs), 2)
-    assert_true(pairs[0] == IDPair(97, 98))
-    assert_true(pairs[1] == IDPair(98, 97))
-
-
-def test_merge_manager_merge() raises:
-    var ids: List[Int] = [97, 98, 99, 97, 98]
-    var expected: List[Int] = [256, 99, 256]
-    MergeManager.merge(ids, MergeRule(IDPair(97, 98), 256))
-    assert_equal(ids, expected)
-
-
-def test_merge_manager_stats() raises:
-    var stats = PairCounts()
-    var ids: List[Int] = [97, 98, 97, 98]
-    MergeManager.update_stats(stats, ids)
-
-    assert_equal(len(stats), 2)
-    assert_equal(stats.count(IDPair(97, 98)), 2)
-    assert_equal(stats.count(IDPair(98, 97)), 1)
-    assert_equal(stats.count(IDPair(1, 2)), 0)
-    # Ties go to the first occurrence, in insertion order.
-    assert_true(stats.max_pair(0) == IDPair(97, 98))
-
-
-def test_pair_counts_skip_separator() raises:
-    """A pair must not reach across a chunk boundary, however frequent."""
-    var stats = PairCounts()
-    var sep = CHUNK_SEPARATOR
-    var ids: List[Int] = [97, sep, 97, sep, 97, 98, sep, sep]
-    MergeManager.update_stats(stats, ids)
-    assert_true(stats.max_pair(0) == IDPair(97, 98))
-
-    stats.clear()
-    var single_id_chunks: List[Int] = [97, sep, 97, sep]
-    MergeManager.update_stats(stats, single_id_chunks)
-    with assert_raises(contains="vocab size too large"):
-        _ = stats.max_pair(0)
-
-
-def test_pair_table() raises:
-    """Entries and their insertion order must survive growth and `clear`."""
-    var table = PairTable()
-    for round in range(2):
-        for i in range(5000):
-            table.set(IDPair(i % 71, i).packed(), i + round)
-        assert_equal(len(table), 5000)
-        for i in range(5000):
-            assert_equal(table.key_at(i), IDPair(i % 71, i).packed())
-            assert_equal(table.value_at(i), i + round)
-            assert_equal(table.get(IDPair(i % 71, i).packed(), -1), i + round)
-        assert_equal(table.get(IDPair(71, 0).packed(), -1), -1)
-
-        table.set(IDPair(0, 0).packed(), 41)
-        table.increment(IDPair(0, 0).packed())
-        table.increment(IDPair(71, 0).packed())
-        assert_equal(table.get(IDPair(0, 0).packed(), -1), 42)
-        assert_equal(table.get(IDPair(71, 0).packed(), -1), 1)
-
-        table.clear()
-        assert_equal(len(table), 0)
-        assert_equal(table.get(IDPair(0, 0).packed(), -1), -1)
-
-
-def test_apply_rules_large_merge_id() raises:
-    """Merge ids of 100000 and above, as GPT-4 has them, must be applied."""
-    var merge_manager = MergeManager()
-    merge_manager.add_rule(MergeRule(97, 98, 100255))
-    var ids: List[Int] = [97, 98, 99]
-    var expected: List[Int] = [100255, 99]
-    merge_manager.apply_rules(ids)
-    assert_equal(ids, expected)
-
-
-def test_idpair_as_key() raises:
-    """IDPair relies on reflection-derived __eq__/__hash__ to key the stdlib
-    containers that replaced the vendored compact-dict."""
-    var a = IDPair(1, 2)
-    var b = IDPair(1, 2)
-    var c = IDPair(2, 1)
-
-    assert_true(a == b)
-    assert_true(a != c)
-    assert_equal(hash(a), hash(b))
-
-    var d = Dict[IDPair, Int]()
-    d[a] = 7
-    assert_equal(d.get(b, -1), 7)
-    assert_equal(d.get(c, -1), -1)
-
-    var s = Set[IDPair]()
-    assert_false(Bool(s.insert(a)))
-    assert_true(Bool(s.insert(b)))
-    assert_true(c not in s)
-
-
-def test_idpair_model_string() raises:
-    assert_equal(IDPair(12, 34).get_model_string(), "12 34")
-    assert_equal(String(IDPair(12, 34)), "(12, 34)")
-    assert_equal(String(MergeRule(IDPair(12, 34), 256)), "(12, 34) -> 256")
-
-
 def test_utf8_roundtrip() raises:
     """Multi-byte codepoints must survive encode/decode.
 
     The vocab stores raw bytes, so a token may hold a partial UTF-8 sequence;
-    `get_tokens` therefore concatenates bytes and decodes once at the end.
+    `decode` therefore concatenates bytes and decodes once at the end.
     """
     var unit = "caf\u00e9 na\u00efve \u2014 \U0001f525 \u4f60\u597d "
     var text = String(capacity_bytes=unit.byte_length() * 40)
@@ -347,16 +277,6 @@ def test_gpt4_is_pretrained_only() raises:
         tokenizer.save("tests/tmp_gpt4")
     with assert_raises(contains="cannot be loaded"):
         tokenizer.load("tests/tmp_gpt4")
-
-
-def test_idpair_packed_roundtrip() raises:
-    """`packed` is the dictionary key on the hot paths; it must be lossless."""
-    for a in [0, 1, 255, 256, 511, 100257, 4294967295]:
-        for b in [0, 1, 255, 256, 511, 100257, 4294967295]:
-            var p = IDPair(a, b)
-            assert_equal(IDPair.from_packed(p.packed()), p)
-
-    assert_true(IDPair(1, 2).packed() != IDPair(2, 1).packed())
 
 
 def main() raises:

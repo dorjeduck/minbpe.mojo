@@ -7,7 +7,7 @@ version = "0.1.0"
 
 [tasks]
 bench = "mojo run -I . benchmarks/benchmark.mojo"
-test = "mojo run -I . tests/test_minbpe.mojo"
+test = "mojo run -I . tests/test_minbpe.mojo && mojo run -I . tests/test_fast.mojo"
 train = "mojo run train.mojo"
 
 [dependencies]

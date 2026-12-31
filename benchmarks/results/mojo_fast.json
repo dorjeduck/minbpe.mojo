@@ -1,0 +1,21 @@
+{
+	"basic": {
+		"training_time": 0.0731767,
+		"encoding_time": 0.0745827,
+		"decoding_time": 0.000393,
+		"total_time": 0.1481524
+	},
+	"regex": {
+		"training_time": 0.1010846,
+		"encoding_time": 0.0170962,
+		"decoding_time": 0.0003968,
+		"total_time": 0.1185776
+	},
+	"gpt4": {
+		"loading_time": 0.0942448,
+		"encoding_time": 0.017789,
+		"decoding_time": 0.0005102,
+		"total_time": 0.112544
+	},
+	"overall_total_time":0.26673
+}

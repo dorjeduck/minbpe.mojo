@@ -2,7 +2,15 @@ from std.os.path import dirname
 from std.reflection import source_location
 from std.time import perf_counter_ns as now
 
-from mojobpe import Tokenizer, BasicTokenizer, GPT4Tokenizer, RegexTokenizer
+from mojobpe import (
+    BasicTokenizer,
+    FastBasicTokenizer,
+    FastGPT4Tokenizer,
+    FastRegexTokenizer,
+    GPT4Tokenizer,
+    RegexTokenizer,
+    Tokenizer,
+)
 from mojobpe.standards import GPT4_SPLIT_PATTERN, GPT4_SPECIAL_TOKENS
 from mojobpe.utils.tat import print_list_int
 
@@ -16,10 +24,10 @@ def benchmark[
 ](text: String, warmup_rounds: Int, test_rounds: Int) raises -> List[Float64]:
     """Time train/encode/decode, averaged over `test_rounds` timed rounds.
 
-    Every training round runs on a freshly constructed tokenizer: `train`
-    appends to the merge rules rather than replacing them, so reusing one
-    tokenizer would accumulate 256 extra rules per round and inflate both the
-    training and the encoding times. Construction sits outside the timed
+    Every training round runs on a freshly constructed tokenizer: `train` of
+    the Fast tokenizers appends to the merge rules rather than replacing them,
+    so reusing one tokenizer would accumulate 256 extra rules per round and
+    inflate both the training and the encoding times. Construction sits outside the timed
     region.
     """
     var tokenizer = TK()
@@ -60,24 +68,24 @@ def benchmark[
     ]
 
 
-def benchmark_gpt4(
-    text: String, warmup_rounds: Int, test_rounds: Int
-) raises -> List[Float64]:
+def benchmark_gpt4[
+    TK: Tokenizer & Movable & Deinitable
+](text: String, warmup_rounds: Int, test_rounds: Int) raises -> List[Float64]:
     """Time load/encode/decode of the pretrained tokenizer.
 
     Loading is the constructor, which recovers the merges. After the warmup
     the raw merge data is already in memory, in all three implementations.
     """
-    var tokenizer = GPT4Tokenizer()
+    var tokenizer = TK()
     for _ in range(warmup_rounds):
-        tokenizer = GPT4Tokenizer()
+        tokenizer = TK()
         var warm = tokenizer.encode(text)
         _ = tokenizer.decode(warm)
 
     var t1 = 0
     for _ in range(test_rounds):
         var s1 = now()
-        var loaded = GPT4Tokenizer()
+        var loaded = TK()
         t1 += Int(now() - s1)
         tokenizer = loaded^
 
@@ -164,6 +172,31 @@ def write_json(
         f.write(String("\n}"))
 
 
+def benchmark_all[
+    Basic: Tokenizer & Movable & Deinitable,
+    Regex: Tokenizer & Movable & Deinitable,
+    GPT4: Tokenizer & Movable & Deinitable,
+](text: String, prefix: String, results_path: String) raises:
+    var r1 = benchmark[Basic](text, WARMUP_ROUNDS, TEST_ROUNDS)
+    print_result(prefix + "Basic Tokenizer", r1)
+
+    var r2 = benchmark[Regex](text, WARMUP_ROUNDS, TEST_ROUNDS)
+    print_result(prefix + "Regex Tokenizer", r2)
+
+    print(
+        "\nTotal average time: "
+        + String(
+            (r1[0] + r1[1] + r1[2] + r2[0] + r2[1] + r2[2]) / 1_000_000_000
+        )
+        + " seconds\n"
+    )
+
+    var r3 = benchmark_gpt4[GPT4](text, WARMUP_ROUNDS, TEST_ROUNDS)
+    print_result(prefix + "GPT-4 Tokenizer", r3, "loading")
+
+    write_json(results_path, r1, r2, r3)
+
+
 def main() raises:
     var root = repo_root()
     var text = open(root + "/tests/taylorswift.txt", "r").read()
@@ -176,24 +209,12 @@ def main() raises:
         "warmup rounds\n",
     )
 
-    var r1 = benchmark[BasicTokenizer](text, WARMUP_ROUNDS, TEST_ROUNDS)
-    print_result("Basic Tokenizer", r1)
+    benchmark_all[
+        BasicTokenizer, RegexTokenizer[GPT4_SPLIT_PATTERN], GPT4Tokenizer[]
+    ](text, "", root + "/benchmarks/results/mojo.json")
 
-    var r2 = benchmark[RegexTokenizer[GPT4_SPLIT_PATTERN]](
-        text, WARMUP_ROUNDS, TEST_ROUNDS
-    )
-
-    print_result("Regex Tokenizer", r2)
-
-    print(
-        "\nTotal average time: "
-        + String(
-            (r1[0] + r1[1] + r1[2] + r2[0] + r2[1] + r2[2]) / 1_000_000_000
-        )
-        + " seconds\n"
-    )
-
-    var r3 = benchmark_gpt4(text, WARMUP_ROUNDS, TEST_ROUNDS)
-    print_result("GPT-4 Tokenizer", r3, "loading")
-
-    write_json(root + "/benchmarks/results/mojo.json", r1, r2, r3)
+    benchmark_all[
+        FastBasicTokenizer,
+        FastRegexTokenizer[GPT4_SPLIT_PATTERN],
+        FastGPT4Tokenizer[],
+    ](text, "Fast ", root + "/benchmarks/results/mojo_fast.json")

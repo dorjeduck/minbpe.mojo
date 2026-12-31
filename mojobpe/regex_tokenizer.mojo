@@ -1,53 +1,57 @@
 from std.python import Python, PythonObject
 
-from .utils import (
-    CHUNK_SEPARATOR,
-    IDPair,
-    MergeManager,
-    MergeRule,
-    PairCounts,
-    TokenData,
-    VocabManager,
+from .base import (
+    build_vocab,
+    byte_ids,
+    encode_bytes,
+    get_stats,
+    load_model,
+    merge,
+    most_frequent,
+    print_merge,
+    save_model,
 )
-from .standards import GPT2_SPLIT_PATTERN, GPT4_SPLIT_PATTERN
+from .standards import GPT4_SPLIT_PATTERN
 from .tokenizer import Tokenizer
 
 
 struct RegexTokenizer[
     PATTERN: String = GPT4_SPLIT_PATTERN, ALLOWED_SPECIAL: String = "all"
 ](Tokenizer):
-    var merge_manager: MergeManager
-    var vocab_manager: VocabManager
+    """Minimal (byte-level) Byte Pair Encoding tokenizer.
 
+    Unlike BasicTokenizer:
+    - RegexTokenizer handles an optional regex splitting pattern.
+    - RegexTokenizer handles optional special tokens.
+
+    A faithful port of minbpe's RegexTokenizer. `FastRegexTokenizer` gives the
+    same results faster.
+    """
+
+    var merges: Dict[Tuple[Int, Int], Int]
     var pattern: String
+    var special_tokens: Dict[String, Int]
+    var inverse_special_tokens: Dict[Int, String]
+    var vocab: Dict[Int, List[UInt8]]
 
     var regex: PythonObject
-
     var compiled_pattern: PythonObject
 
-    var tmp_list: List[Int]
-
     def __init__(out self) raises:
-        self.regex = Python.import_module("regex")
+        self.merges = {}
         self.pattern = Self.PATTERN
+        self.special_tokens = {}
+        self.inverse_special_tokens = {}
+        self.vocab = build_vocab(self.merges, self.special_tokens)
+        self.regex = Python.import_module("regex")
         self.compiled_pattern = self.regex.compile(Self.PATTERN)
-        self.tmp_list = List[Int]()
-
-        self.merge_manager = MergeManager()
-        self.vocab_manager = VocabManager()
 
     def clear(mut self) raises:
-        """Drop everything learned by `train`, keeping the split pattern.
-
-        The pattern is configuration, not learned state; clearing it would
-        leave the tokenizer unable to train again.
-        """
-        self.merge_manager.clear()
-        self.vocab_manager.clear()
-        self.vocab_manager.build_vocab()
-
-    def register_special_tokens(mut self, special_tokens_str: String) raises:
-        self.vocab_manager.register_special_tokens(special_tokens_str)
+        """Drop everything learned by `train`, keeping the split pattern."""
+        self.merges.clear()
+        self.special_tokens.clear()
+        self.inverse_special_tokens.clear()
+        self.vocab = build_vocab(self.merges, self.special_tokens)
 
     def set_pattern(mut self, pattern: String) raises -> None:
         self.pattern = pattern
@@ -57,78 +61,88 @@ struct RegexTokenizer[
         return self.pattern
 
     def train(
-        mut self, text: String, vocab_size: Int, verbose: Bool = True
+        mut self, text: String, vocab_size: Int, verbose: Bool = False
     ) raises -> None:
-        if verbose:
-            print("Training RegexTokenizer...")
-
         debug_assert(vocab_size >= 256, "vocab size too small (<256)")
-
         var num_merges = vocab_size - 256
 
         # split the text up into text chunks
         var text_chunks = self.regex.findall(self.compiled_pattern, text)
-        var num_chunks = len(text_chunks)
 
-        # All chunks share one list, with a separator after each so that no
-        # pair crosses a chunk boundary. One small list per chunk is far slower
-        # to walk.
-        var ids = List[Int](capacity=text.byte_length() + num_chunks)
+        # input text preprocessing
+        var ids = List[List[Int]]()
+        for chunk in text_chunks:
+            ids.append(byte_ids(String(chunk)))
 
-        for i in range(num_chunks):
-            VocabManager.text_to_bytes(String(text_chunks[i]), ids)
-            ids.append(CHUNK_SEPARATOR)
-
-        self.vocab_manager.build_vocab()
-
-        var stats = PairCounts()
+        # iteratively merge the most common pairs to create new tokens
+        var merges = Dict[Tuple[Int, Int], Int]()
+        var vocab = build_vocab({}, {})
         for i in range(num_merges):
-            stats.clear()
-
-            var max_pair = MergeManager.update_stats_get_max(stats, ids, i)
-
+            # count the number of times every consecutive pair appears
+            var stats = Dict[Tuple[Int, Int], Int]()
+            for chunk_ids in ids:
+                # passing in stats will update it in place, adding up counts
+                get_stats(chunk_ids, stats)
+            # find the pair with the highest count
+            var pair = most_frequent(stats)
+            # mint a new token: assign it the next available id
             var idx = 256 + i
-            var merge_rule = MergeRule(max_pair, idx)
-
-            MergeManager.merge(ids, merge_rule)
-
-            self.merge_manager.add_rule(merge_rule)
-            var new_vocab = self.vocab_manager.add_token(merge_rule)
-
+            # replace all occurrences of pair in ids with idx
+            var merged = List[List[Int]]()
+            for chunk_ids in ids:
+                merged.append(merge(chunk_ids, pair, idx))
+            ids = merged^
+            # save the merge
+            merges[pair] = idx
+            vocab[idx] = vocab[pair[0]] + vocab[pair[1]].copy()
+            # prints
             if verbose:
-                MergeManager.print_merge_round(
-                    i + 1,
-                    num_merges,
-                    merge_rule,
-                    new_vocab,
-                    stats.count(max_pair),
+                print_merge(
+                    i + 1, num_merges, pair, idx, vocab[idx], stats[pair]
                 )
+
+        # save struct variables
+        self.merges = merges^  # used in encode()
+        self.vocab = vocab^  # used in decode()
+
+    def register_special_tokens(mut self, special_tokens_str: String) raises:
+        # special_tokens_str is a Python dictionary of str -> int
+        # example: "{'<|endoftext|>': 100257}"
+        self.special_tokens.clear()
+        self.inverse_special_tokens.clear()
+        var special_tokens = Python.import_module("ast").literal_eval(
+            special_tokens_str
+        )
+        for item in special_tokens.items():
+            self.special_tokens[String(item[0])] = Int(py=item[1])
+            self.inverse_special_tokens[Int(py=item[1])] = String(item[0])
+
+    def decode(mut self, ids: List[Int]) raises -> String:
+        # given ids (list of integers), return Mojo string
+        var text_bytes = List[UInt8]()
+        for idx in ids:
+            if idx in self.vocab:
+                text_bytes.extend(Span(self.vocab[idx]))
+            elif idx in self.inverse_special_tokens:
+                text_bytes.extend(self.inverse_special_tokens[idx].as_bytes())
+            else:
+                raise Error("invalid token id: ", idx)
+        return String(from_utf8_lossy=Span(text_bytes))
 
     def encode_ordinary(mut self, text: String) raises -> List[Int]:
         """Encoding that ignores any special tokens."""
-
         # split text into chunks of text by categories defined in regex pattern
         var text_chunks = self.regex.findall(self.compiled_pattern, text)
-
-        var ids = List[Int]()
-        var chunk_ids = List[Int]()
-
         # all chunks of text are encoded separately, then results are joined
-
-        for tc in text_chunks:
-            chunk_ids.clear()
-            VocabManager.text_to_bytes(String(tc), chunk_ids)
-            if len(chunk_ids) > 1:
-                self.merge_manager.apply_rules(chunk_ids)
-            for ci in chunk_ids:
-                ids.append(ci)
-
+        var ids = List[Int]()
+        for chunk in text_chunks:
+            ids.extend(encode_bytes(byte_ids(String(chunk)), self.merges))
         return ids^
 
     def encode(mut self, text: String) raises -> List[Int]:
         """
         Unlike encode_ordinary, this function handles special tokens.
-        allowed_special: can be "all"|"none"|"none_raise" or a custom set of special tokens
+        ALLOWED_SPECIAL: can be "all"|"none"|"none_raise"
         if none_raise, then an error is raised if any special token is encountered in text
         this is the default tiktoken behavior right now as well
         any other behavior is either annoying, or a major footgun.
@@ -140,20 +154,14 @@ struct RegexTokenizer[
             or Self.ALLOWED_SPECIAL == "none_raise"
         ), "ALLOWED_SPECIAL must be one of 'all', 'none', 'none_raise'"
 
-        var special: Bool
-        comptime if Self.ALLOWED_SPECIAL == "all":
-            special = True
-        elif Self.ALLOWED_SPECIAL == "none":
-            special = False
-        else:  # none_raise
-            if self.vocab_manager.check_special_token_in_text(text):
-                raise Error(
-                    "text contains a special token but ALLOWED_SPECIAL is"
-                    " 'none_raise'"
-                )
-            special = False
-        # TODO: minbpe also accepts a set of permitted special tokens.
-        if not special:
+        comptime if Self.ALLOWED_SPECIAL == "none_raise":
+            for token in self.special_tokens.keys():
+                if token in text:
+                    raise Error(
+                        "text contains a special token but ALLOWED_SPECIAL is"
+                        " 'none_raise'"
+                    )
+        if Self.ALLOWED_SPECIAL != "all" or len(self.special_tokens) == 0:
             # shortcut: if no special tokens, just use the ordinary encoding
             return self.encode_ordinary(text)
 
@@ -162,81 +170,33 @@ struct RegexTokenizer[
         # based on the occurrence of any exact match with any of the special tokens
         # we can use re.split for this. note that surrounding the pattern with ()
         # makes it into a capturing group, so the special tokens will be included
-
-        var special_chunks = self.vocab_manager.split_by_special_tokens(text)
+        var special_pattern = String("(")
+        for token in self.special_tokens.keys():
+            if special_pattern != "(":
+                special_pattern += "|"
+            special_pattern += String(self.regex.escape(token))
+        special_pattern += ")"
+        var special_chunks = self.regex.split(special_pattern, text)
 
         # now all the special characters are separated from the rest of the text
         # all chunks of text are encoded separately, then results are joined
-
         var ids = List[Int]()
-        for part in special_chunks:
-            var id = self.vocab_manager.get_special_token_id(part)
-
-            if id >= 0:
+        for chunk in special_chunks:
+            var part = String(chunk)
+            if part in self.special_tokens:
                 # this is a special token, encode it separately as a special case
-                ids.append(id)
+                ids.append(self.special_tokens[part])
             else:
                 # this is an ordinary sequence, encode it normally
-
-                var enc = self.encode_ordinary(part)
-
-                for e in enc:
-                    ids.append(e)
-
+                ids.extend(self.encode_ordinary(part))
         return ids^
-
-    def decode(mut self, ids: List[Int]) raises -> String:
-        return self.vocab_manager.get_tokens(ids, True)
-
-    def load(mut self, file_prefix: String) raises -> None:
-        """Inverse of save(): reads `file_prefix` + ".model"."""
-        var model_file = file_prefix + ".model"
-
-        with open(model_file, "r") as f:
-            var lines = f.read().splitlines()
-            # check version
-            debug_assert(
-                lines[0].strip() == "minbpe v1",
-                "wrong model version: " + lines[0].strip(),
-            )
-            # add pattern
-            self.pattern = String(lines[1].strip())
-            self.compiled_pattern = self.regex.compile(self.pattern)
-
-            # read the special tokens
-            var num_special = Int(lines[2].strip())
-            for line_number in range(3, 3 + num_special):
-                var t = lines[line_number].strip().split(" ")
-                self.vocab_manager.register_special_token(
-                    TokenData(String(t[0]), atol(t[1]))
-                )
-
-            var idx = 256
-            for line_number in range(3 + num_special, len(lines)):
-                if lines[line_number].strip().byte_length() == 0:
-                    continue
-                var t = lines[line_number].strip().split(" ")
-                var rule = MergeRule(IDPair(String(t[0]), String(t[1])), idx)
-                self.merge_manager.add_rule(rule)
-                # Replay the merge into the vocab; without this the loaded
-                # tokenizer can encode but not decode.
-                _ = self.vocab_manager.add_token(rule)
-                idx += 1
 
     def save(self, file_prefix: String) raises -> None:
         """Write `file_prefix` + ".model", the file `load` reads back."""
-        with open(file_prefix + ".model", "w") as f:
-            # write the version, pattern and merges, that's all that's needed
-            f.write("minbpe v1\n")
+        save_model(file_prefix, self.pattern, self.special_tokens, self.merges)
 
-            f.write(self.pattern, "\n")
-
-            var len_special_tokens = len(self.vocab_manager.special_token_list)
-
-            f.write(len_special_tokens, "\n")
-
-            for st in self.vocab_manager.special_token_list:
-                f.write(st.get_model_string() + "\n")
-
-            for mr in self.merge_manager.merge_rules:
-                f.write(mr.input_id_pair.get_model_string() + "\n")
+    def load(mut self, file_prefix: String) raises -> None:
+        """Inverse of save(): reads `file_prefix` + ".model"."""
+        load_model(file_prefix, self.pattern, self.special_tokens, self.merges)
+        self.compiled_pattern = self.regex.compile(self.pattern)
+        self.vocab = build_vocab(self.merges, self.special_tokens)
