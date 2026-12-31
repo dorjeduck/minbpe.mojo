@@ -18,7 +18,8 @@ struct TokenData(Equatable, Hashable, ImplicitlyCopyable, Movable, Writable):
 
 
 struct VocabManager:
-    var vocab: Dict[Int, List[UInt8]]
+    # the bytes of each token, indexed by its id
+    var vocab: List[List[UInt8]]
     var special_tokens: Dict[String, String]
     var inverse_special_tokens: Dict[Int, String]
     var regex: PythonObject
@@ -26,7 +27,7 @@ struct VocabManager:
     var special_token_list: List[TokenData]
 
     def __init__(out self) raises:
-        self.vocab = Dict[Int, List[UInt8]](capacity=64)
+        self.vocab = List[List[UInt8]](capacity=256)
         self.special_tokens = Dict[String, String]()
 
         self.special_token_list = List[TokenData]()
@@ -53,14 +54,20 @@ struct VocabManager:
 
     @always_inline("nodebug")
     def add_token(mut self, idx: Int, var token: List[UInt8]) raises -> None:
-        self.vocab[idx] = token^
+        """Set token `idx`, which is a known token or the next new one."""
+        if idx < len(self.vocab):
+            self.vocab[idx] = token^
+        else:
+            self.vocab.append(token^)
 
     @always_inline("nodebug")
     def get_token(
         mut self, idx: Int, include_special: Bool = False
     ) raises -> List[UInt8]:
         """Return the raw bytes of token `idx`, empty if unknown."""
-        var res = self.vocab.get(idx, List[UInt8]())
+        var res = List[UInt8]()
+        if 0 <= idx < len(self.vocab):
+            res = self.vocab[idx].copy()
         if include_special and len(res) == 0:
             var special = self.get_special_token(idx)
             res = List[UInt8](Span(special.as_bytes()))
@@ -81,10 +88,7 @@ struct VocabManager:
         var buf = List[UInt8](capacity=len(ids) * 4)
         for i in range(len(ids)):
             var idx = ids[i]
-            if idx in self.vocab:
-                # `vocab[idx]` hands back a reference. Going through
-                # `get(idx, default)` instead copies the token's bytes for
-                # every id, which dominates decoding.
+            if 0 <= idx < len(self.vocab):
                 buf.extend(Span(self.vocab[idx]))
             elif include_special:
                 buf.extend(self.get_special_token(idx).as_bytes())
@@ -94,7 +98,7 @@ struct VocabManager:
     def build_vocab(mut self) raises -> None:
         # Initialize with single-byte tokens.
         for idx in range(256):
-            self.vocab[idx] = [UInt8(idx)]
+            self.add_token(idx, [UInt8(idx)])
 
     def register_special_tokens(mut self, special_tokens_str: String) raises:
         var compiled_pattern = self.regex.compile(SPECIAL_TOKENS_PATTERN)
