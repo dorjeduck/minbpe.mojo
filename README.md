@@ -13,6 +13,7 @@ Due to differences in language capabilities, the architecture of this port has b
 Each tokenizer comes in two versions that give the same results. `BasicTokenizer`, `RegexTokenizer` and `GPT4Tokenizer` stay close to the original code. `FastBasicTokenizer`, `FastRegexTokenizer` and `FastGPT4Tokenizer` are optimized for speed:
 
 - Token pairs are counted in a hash table written for this purpose, not in Mojo's standard `Dict`.
+- Training counts all pairs once and then only corrects the counts that a merge changes, instead of counting everything again.
 - A merge changes the list of token ids in place instead of building a new one.
 - `RegexTokenizer` splits the text into many small pieces. For training, `FastRegexTokenizer` keeps them all in one long list instead of one list per piece.
 - The vocabulary is a list, not a `Dict`.

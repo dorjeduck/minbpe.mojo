@@ -16,8 +16,7 @@ struct PairTable(Movable, Sized):
     side by side so that a hit costs a single memory access.
 
     Collisions move on to the next slot. At most one slot in eight is used,
-    which makes them rare. Entries remember their insertion order, which is
-    what resolves ties between equally frequent pairs.
+    which makes them rare. The used slots are remembered, in insertion order.
     """
 
     var _entries: List[PairEntry]
@@ -75,13 +74,13 @@ struct PairTable(Movable, Sized):
             self._insert(slot, key, value)
 
     @always_inline("nodebug")
-    def increment(mut self, key: Int):
-        """Add one to the value of `key`, starting from 0 if it is new."""
+    def increment(mut self, key: Int, by: Int = 1):
+        """Add `by` to the value of `key`, starting from 0 if it is new."""
         var slot = self._find(key)
         if self._entries.unsafe_get(slot).key == key:
-            self._entries.unsafe_get(slot).value += 1
+            self._entries.unsafe_get(slot).value += by
         else:
-            self._insert(slot, key, 1)
+            self._insert(slot, key, by)
 
     @always_inline("nodebug")
     def key_at(self, i: Int) -> Int:

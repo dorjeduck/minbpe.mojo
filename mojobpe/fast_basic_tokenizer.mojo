@@ -40,16 +40,17 @@ struct FastBasicTokenizer(Tokenizer):
 
         self.vocab_manager.build_vocab()
 
+        # count all pairs once, each merge then corrects the counts it changes
         var stats = PairCounts()
+        MergeManager.update_stats(stats, ids)
         for i in range(num_merges):
-            stats.clear()
-
-            var max_pair = MergeManager.update_stats_get_max(stats, ids, i)
+            var max_pair = stats.max_pair(ids, i)
+            var occurrences = stats.count(max_pair)
 
             var idx = 256 + i
             var merge_rule = MergeRule(max_pair, idx)
 
-            MergeManager.merge(ids, merge_rule)
+            MergeManager.merge_and_update(ids, merge_rule, stats)
 
             self.merge_manager.add_rule(merge_rule)
             var new_vocab = self.vocab_manager.add_token(merge_rule)
@@ -60,7 +61,7 @@ struct FastBasicTokenizer(Tokenizer):
                     num_merges,
                     merge_rule,
                     new_vocab,
-                    stats.count(max_pair),
+                    occurrences,
                 )
 
     def encode(mut self, text: String) raises -> List[Int]:

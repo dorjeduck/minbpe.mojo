@@ -85,7 +85,7 @@ struct MergeRule(ImplicitlyCopyable, Movable, Writable):
 
 
 struct PairCounts(Movable, Sized):
-    """Counts of adjacent id pairs, kept in first-occurrence order.
+    """Counts of adjacent id pairs.
 
     Pairs are keyed by `IDPair.packed()`; see `PairTable` for why this is not
     a `Dict` or `Counter`.
@@ -100,40 +100,40 @@ struct PairCounts(Movable, Sized):
     def __len__(self) -> Int:
         return len(self._table)
 
-    def clear(mut self):
-        self._table.clear()
-
     @always_inline("nodebug")
-    def add(mut self, key: Int):
-        """Count one occurrence of the pair packed into `key`."""
-        self._table.increment(key)
+    def add(mut self, key: Int, count: Int = 1):
+        """Count `count` occurrences of the pair packed into `key`."""
+        self._table.increment(key, count)
 
     @always_inline("nodebug")
     def count(self, pair: IDPair) -> Int:
         """How often `pair` was seen, 0 if never."""
         return self._table.get(pair.packed(), 0)
 
-    def max_pair(self, merges_done: Int) raises -> IDPair:
-        """The most frequent pair, ties going to the first occurrence.
+    def max_pair(self, ids: List[Int], merges_done: Int) raises -> IDPair:
+        """The most frequent pair, ties going to the one that is first in `ids`.
 
         Args:
+            ids: The ids whose pairs were counted.
             merges_done: Merges completed so far, used for the error message.
 
         Raises:
             If no pairs were counted, i.e. the text is already fully merged
             and the requested vocab size cannot be reached.
         """
-        var best = -1
+        var best = IDPair()
         var best_count = 0
+        var tied = False
         for i in range(len(self)):
             var count = self._table.value_at(i)
-            if count > best_count:
+            if count > 0 and count >= best_count:
                 var pair = IDPair.from_packed(self._table.key_at(i))
                 if CHUNK_SEPARATOR not in pair:
-                    best = i
+                    tied = count == best_count
+                    best = pair
                     best_count = count
 
-        if best < 0:
+        if best_count == 0:
             raise Error(
                 "vocab size too large: the text is fully merged after ",
                 merges_done,
@@ -142,7 +142,13 @@ struct PairCounts(Movable, Sized):
                 256 + merges_done,
                 ")",
             )
-        return IDPair.from_packed(self._table.key_at(best))
+
+        if tied:
+            for i in range(len(ids) - 1):
+                var pair = IDPair(ids.unsafe_get(i), ids.unsafe_get(i + 1))
+                if self.count(pair) == best_count and CHUNK_SEPARATOR not in pair:
+                    return pair
+        return best
 
 
 struct MergeManager:
@@ -225,14 +231,6 @@ struct MergeManager:
 
     @staticmethod
     @always_inline("nodebug")
-    def update_stats_get_max(
-        mut stats: PairCounts, ids: List[Int], merges_done: Int = 0
-    ) raises -> IDPair:
-        MergeManager.update_stats(stats, ids)
-        return stats.max_pair(merges_done)
-
-    @staticmethod
-    @always_inline("nodebug")
     def merge(mut ids: List[Int], merge_rule: MergeRule) -> None:
         var id1 = Int(merge_rule.input_id_pair.data[0])
         var id2 = Int(merge_rule.input_id_pair.data[1])
@@ -248,6 +246,49 @@ struct MergeManager:
             i += 1
             end += 1
         ids.shrink(end)
+
+    @staticmethod
+    def merge_and_update(
+        mut ids: List[Int], merge_rule: MergeRule, mut stats: PairCounts
+    ) -> None:
+        """`merge` that also corrects `stats`, the counts of the pairs in `ids`.
+
+        Only the pairs next to a merged spot change: when `a b` becomes `n` in
+        `x a b y`, the pairs `x a`, `a b` and `b y` go, `x n` and `n y` come.
+        This is much cheaper than counting all pairs again.
+        """
+        var pair = merge_rule.input_id_pair
+        var id1 = Int(pair.data[0])
+        var id2 = Int(pair.data[1])
+        var new_id = merge_rule.merge_id
+        var n = len(ids)
+        var i = 0
+        var end = 0  # the merged ids are written back to ids[:end]
+        var after_merge = False  # whether the last id written is a new one
+        while i < n:
+            var id = ids.unsafe_get(i)
+            if id == id1 and i < n - 1 and ids.unsafe_get(i + 1) == id2:
+                if end > 0:
+                    var left = ids.unsafe_get(end - 1)
+                    # right after a merge, `x a` was its `b y` and is gone already
+                    if not after_merge:
+                        stats.add((left << 32) | id1, -1)
+                    stats.add((left << 32) | new_id)
+                if i + 2 < n:
+                    stats.add((id2 << 32) | ids.unsafe_get(i + 2), -1)
+                id = new_id
+                i += 2
+                after_merge = True
+            else:
+                if after_merge:
+                    stats.add((new_id << 32) | id)
+                i += 1
+                after_merge = False
+            ids.unsafe_get(end) = id
+            end += 1
+        ids.shrink(end)
+        # every `a b` was merged
+        stats.add(pair.packed(), -stats.count(pair))
 
     @staticmethod
     def print_merge_round(

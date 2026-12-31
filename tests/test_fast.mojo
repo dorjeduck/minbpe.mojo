@@ -171,8 +171,45 @@ def test_merge_manager_stats() raises:
     assert_equal(stats.count(IDPair(97, 98)), 2)
     assert_equal(stats.count(IDPair(98, 97)), 1)
     assert_equal(stats.count(IDPair(1, 2)), 0)
-    # Ties go to the first occurrence, in insertion order.
-    assert_true(stats.max_pair(0) == IDPair(97, 98))
+    assert_true(stats.max_pair(ids, 0) == IDPair(97, 98))
+
+
+def test_max_pair_tie() raises:
+    """A tie goes to the pair that is first in the text, not in the table."""
+    var stats = PairCounts()
+    var ids: List[Int] = [1, 2, 3, 4]
+    MergeManager.update_stats(stats, [3, 4, 9, 2, 3, 9, 1, 2])
+    assert_equal(stats.count(IDPair(9, 1)), 1)
+    assert_true(stats.max_pair(ids, 0) == IDPair(1, 2))
+
+
+def test_merge_and_update() raises:
+    """The corrected counts must be those of counting all pairs again."""
+    var sep = CHUNK_SEPARATOR
+    var texts: List[List[Int]] = [
+        [1, 2, 1, 2, 3, 1, 2],
+        [1, 1, 1, 1, 1, 2, 1, 1],
+        [3, 1, 1, 2, 1, 2, 2, 1, 2, 3],
+        [1, 2, sep, 1, 2, 2, sep, 2, sep, 1, 2, sep],
+        [1, 2],
+    ]
+    for text in texts:
+        for rule in [MergeRule(1, 2, 300), MergeRule(1, 1, 301)]:
+            var merged = text.copy()
+            MergeManager.merge(merged, rule)
+            var counted = PairCounts()
+            MergeManager.update_stats(counted, merged)
+
+            var ids = text.copy()
+            var stats = PairCounts()
+            MergeManager.update_stats(stats, ids)
+            MergeManager.merge_and_update(ids, rule, stats)
+            assert_equal(ids, merged)
+            for a in [1, 2, 3, 300, 301, sep]:
+                for b in [1, 2, 3, 300, 301, sep]:
+                    assert_equal(
+                        stats.count(IDPair(a, b)), counted.count(IDPair(a, b))
+                    )
 
 
 def test_pair_counts_skip_separator() raises:
@@ -181,13 +218,13 @@ def test_pair_counts_skip_separator() raises:
     var sep = CHUNK_SEPARATOR
     var ids: List[Int] = [97, sep, 97, sep, 97, 98, sep, sep]
     MergeManager.update_stats(stats, ids)
-    assert_true(stats.max_pair(0) == IDPair(97, 98))
+    assert_true(stats.max_pair(ids, 0) == IDPair(97, 98))
 
-    stats.clear()
+    stats = PairCounts()
     var single_id_chunks: List[Int] = [97, sep, 97, sep]
     MergeManager.update_stats(stats, single_id_chunks)
     with assert_raises(contains="vocab size too large"):
-        _ = stats.max_pair(0)
+        _ = stats.max_pair(single_id_chunks, 0)
 
 
 def test_pair_table() raises:
