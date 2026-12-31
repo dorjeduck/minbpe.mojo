@@ -10,6 +10,11 @@ This project is a port of Andrej Karpathy's [minbpe](https://github.com/karpathy
 
 Due to differences in language capabilities, the architecture of this port has been modified to fit the constraints and features of Mojo. While the architecture is different, the core functionalities and behaviors of the application remain the same as in the original. As Mojo's language features continue to evolve, we expect to further refine and redesign the project.
 
+The algorithm is the same as in the original, but the code is optimized for speed in two places:
+
+- Token pairs are counted in a hash table written for this purpose, not in Mojo's standard `Dict`.
+- `RegexTokenizer` splits the text into many small pieces. For training, they are all kept in one long list instead of one list per piece.
+
 ## Available Tokenizer
 
 Tokenizers in `minbpe.mojo` are implemented by confirming to the `Tokenizer` trait, which defines the required methods around tokenization processes.

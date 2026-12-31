@@ -70,6 +70,9 @@ they must match across all of them for the comparison to hold.
 Times in seconds, lower is better. The last two columns are how many times
 faster Mojo is than the other two; below 1.00x means Mojo is slower.
 
+The Python and Rust versions stay close to the original code, while this one is
+optimized for speed. With the same optimizations, Rust is about as fast as Mojo.
+
 | | Python | Rust | Mojo | Mojo vs Python | Mojo vs Rust |
 |---|---:|---:|---:|---:|---:|
 | Basic — training | 3.8841 | 0.3090 | 0.0722 | 53.8x | 4.28x |
