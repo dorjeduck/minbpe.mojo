@@ -127,7 +127,7 @@ def main():
         f'viewBox="0 0 {W} {H}" font-family="-apple-system,BlinkMacSystemFont,'
         f'Segoe UI,Helvetica,Arial,sans-serif">',
         f'<text x="{MARGIN_X + 8}" y="24" font-size="14" font-weight="600" '
-        f'fill="{FG}">minbpe: time per phase, seconds (lower is better)</text>',
+        f'fill="{FG}">minbpe: time per phase (lower is better)</text>',
         f'<text x="{MARGIN_X + 8}" y="42" font-size="11" fill="{FG}">'
         f"Each panel has its own scale.</text>",
     ]
