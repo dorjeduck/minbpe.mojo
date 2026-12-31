@@ -1,4 +1,4 @@
-"""Render the benchmark comparison chart from the three results JSON files.
+"""Render the benchmark comparison chart from the results JSON files.
 
 Writes benchmarks/results/comparison.svg -- one small linear panel per phase,
 three bars each. Phases span four orders of magnitude, so each panel carries
@@ -28,9 +28,12 @@ PHASES = [
     ("Regex — training", "regex", "training_time"),
     ("Regex — encoding", "regex", "encoding_time"),
     ("Regex — decoding", "regex", "decoding_time"),
+    ("GPT-4 — loading", "gpt4", "loading_time"),
+    ("GPT-4 — encoding", "gpt4", "encoding_time"),
+    ("GPT-4 — decoding", "gpt4", "decoding_time"),
 ]
 
-COLS, ROWS = 3, 2
+COLS, ROWS = 3, 3
 PANEL_W, PANEL_H = 300, 210
 MARGIN_X, MARGIN_TOP = 14, 54
 W = COLS * PANEL_W + 2 * MARGIN_X
@@ -61,7 +64,7 @@ def fmt(value):
 def tick_label(value):
     if value == 0:
         return "0"
-    return f"{value * 1000:.0f}ms" if value < 1 else f"{value:g}s"
+    return f"{value * 1000:g}ms" if value < 1 else f"{value:g}s"
 
 
 def panel(out, ox, oy, title, values):
@@ -116,6 +119,8 @@ def main():
         key: json.load(open(os.path.join(RESULTS, f"{key}.json")))
         for _, key, _ in IMPLS
     }
+    # Rust's GPT-4 benchmark is a program of its own, with its own results file
+    data["rust"].update(json.load(open(os.path.join(RESULTS, "rust_gpt4.json"))))
 
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" '
