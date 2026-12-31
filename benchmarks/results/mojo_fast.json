@@ -1,21 +1,21 @@
 {
 	"basic": {
-		"training_time": 0.0307565,
-		"encoding_time": 0.0746966,
-		"decoding_time": 0.0003992,
-		"total_time": 0.1058523
+		"training_time": 0.0280672,
+		"encoding_time": 0.0261663,
+		"decoding_time": 0.0003841,
+		"total_time": 0.0546176
 	},
 	"regex": {
-		"training_time": 0.0617927,
-		"encoding_time": 0.0170916,
-		"decoding_time": 0.0004071,
-		"total_time": 0.0792914
+		"training_time": 0.0571223,
+		"encoding_time": 0.0172586,
+		"decoding_time": 0.0004059,
+		"total_time": 0.0747868
 	},
 	"gpt4": {
-		"loading_time": 0.0940766,
-		"encoding_time": 0.0180842,
-		"decoding_time": 0.0004947,
-		"total_time": 0.1126555
+		"loading_time": 0.0937346,
+		"encoding_time": 0.018043,
+		"decoding_time": 0.0005064,
+		"total_time": 0.112284
 	},
-	"overall_total_time":0.1851437
+	"overall_total_time":0.1294044
 }

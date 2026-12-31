@@ -268,29 +268,22 @@ struct MergeManager:
         var n = len(ids)
         var i = 0
         var end = 0  # the merged ids are written back to ids[:end]
-        var after_merge = False  # whether the last id written is a new one
         while i < n:
             var id = ids.unsafe_get(i)
             if id == id1 and i < n - 1 and ids.unsafe_get(i + 1) == id2:
                 if end > 0:
-                    var left = ids.unsafe_get(end - 1)
-                    # right after a merge, `x a` was its `b y` and is gone already
-                    if not after_merge:
-                        stats.add((Int(left) << 32) | Int(id1), -1)
-                    stats.add((Int(left) << 32) | Int(new_id))
+                    var left = Int(ids.unsafe_get(end - 1))
+                    stats.add((left << 32) | Int(id1), -1)
+                    stats.add((left << 32) | Int(new_id))
                 if i + 2 < n:
-                    stats.add(
-                        (Int(id2) << 32) | Int(ids.unsafe_get(i + 2)), -1
-                    )
+                    # if `y` is merged next, that takes `n y` back as its `x a`
+                    var right = Int(ids.unsafe_get(i + 2))
+                    stats.add((Int(id2) << 32) | right, -1)
+                    stats.add((Int(new_id) << 32) | right)
                 id = new_id
-                i += 2
-                after_merge = True
-            else:
-                if after_merge:
-                    stats.add((Int(new_id) << 32) | Int(id))
                 i += 1
-                after_merge = False
             ids.unsafe_get(end) = id
+            i += 1
             end += 1
         ids.shrink(end)
         # every `a b` was merged

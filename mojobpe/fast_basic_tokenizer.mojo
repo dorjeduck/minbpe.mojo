@@ -68,9 +68,17 @@ struct FastBasicTokenizer(Tokenizer):
                 )
 
     def encode(mut self, text: String) raises -> List[Int]:
-        var ids = VocabManager.text_to_bytes(text)
-        self.merge_manager.apply_rules(ids)
-        return ids^
+        var ids = List[UInt32](capacity=text.byte_length())
+        VocabManager.text_to_bytes(text, ids)
+
+        # Applying a merge never makes a pair of an earlier one, so one pass
+        # over the merges is enough.
+        var stats = PairCounts()
+        MergeManager.update_stats(stats, ids)
+        for rule in self.merge_manager.merge_rules:
+            if stats.count(rule.input_id_pair) > 0:
+                MergeManager.merge_and_update(ids, rule, stats)
+        return [Int(id) for id in ids]
 
     def decode(mut self, ids: List[Int]) raises -> String:
         return self.vocab_manager.get_tokens(ids)
